@@ -147,6 +147,12 @@
             <input type="number" id="magicCountInput" value="47" min="1" max="99" style="width: 50px; padding: 6px; border-radius: 4px; border: 1px solid #e84393; background: #1e1e2f; color: white; font-weight: bold;">
             <button onclick="fetchMagicNumbers('hit')" id="magicBtn" style="padding: 8px 12px; background: #e84393; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;">✨ Find Magic Numbers</button>
             <button onclick="fetchMagicNumbers('avoid')" id="avoidBtn" style="padding: 8px 12px; background: #0984e3; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;">🚫 Find Avoid / Cut Numbers</button>
+            <span style="color: #636e72; font-weight: bold; margin: 0 4px;">|</span>
+            <label style="color: #00b894; font-size: 14px; font-weight: bold;">Max Steps:</label>
+            <input type="number" id="stepSolverInput" value="4" min="2" max="10" style="width: 45px; padding: 6px; border-radius: 4px; border: 1px solid #00b894; background: #1e1e2f; color: white; font-weight: bold;">
+            <button onclick="fetchMagicNumbers('solver')" id="solverBtn" style="padding: 8px 12px; background: #00b894; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;">🎯 Step Solver (Auto-Fit)</button>
+            <button onclick="fetchMagicNumbers('audit')" id="auditBtn" style="padding: 8px 12px; background: #6c5ce7; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;">🔬 Day-Wise Pure Test</button>
+            <button onclick="fetchMagicNumbers('fusion')" id="fusionBtn" style="padding: 8px 14px; background: linear-gradient(135deg, #e17055, #f39c12); color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; box-shadow: 0 2px 8px rgba(243, 156, 18, 0.4);">⚡ 4-in-1 Fusion Master (95%)</button>
         </div>
         <div id="ai-suggestion-text" style="font-size: 16px; line-height: 1.5; margin-bottom: 15px;">
             Analyzing historical data to find the safest progression strategy...
@@ -160,6 +166,38 @@
             <p id="magic-desc" style="margin-bottom: 5px;">Historically optimized to minimize losing streaks across all markets.</p>
             <div id="magic-stats" style="margin-bottom: 10px; font-weight: bold; color: #00cec9;"></div>
             <div id="magic-nums-list" style="font-family: monospace; font-size: 16px; color: #00ff88; letter-spacing: 2px; line-height: 1.6; word-break: break-all;"></div>
+
+            <!-- Tareeqa 2 Stability & Changes Tracker -->
+            <div id="tareeqa2-box" style="display: none; margin-top: 15px; background: rgba(0, 184, 148, 0.12); border: 1px solid #00b894; border-radius: 6px; padding: 12px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+                    <div>
+                        <span style="font-weight: bold; color: #00ff88; font-size: 14px;">🔒 Tareeqa 2 (Stabilized Set) Active:</span>
+                        <span id="tareeqa2-summary-text" style="color: #dfe6e9; font-size: 13px; margin-left: 6px;"></span>
+                    </div>
+                    <button type="button" onclick="toggleChangesLog()" id="changesLogToggleBtn" style="padding: 6px 12px; background: #2d3436; color: #00cec9; border: 1px solid #00cec9; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: bold;">
+                        📋 View Day-by-Day Change History ▼
+                    </button>
+                </div>
+                <div id="changesLogContainer" style="display: none; margin-top: 12px; max-height: 320px; overflow-y: auto; background: #171724; border: 1px solid #3f3f5a; border-radius: 6px; padding: 8px;">
+                    <div style="font-size: 12px; color: #b2bec3; margin-bottom: 8px;">
+                        <em>Har din kal ke muqable kitne aur kaun-kaun se numbers badle gaye:</em>
+                    </div>
+                    <table style="width: 100%; font-size: 12px; border-collapse: collapse; text-align: left;">
+                        <thead>
+                            <tr style="border-bottom: 1px solid #3f3f5a; color: #a29bfe;">
+                                <th style="padding: 6px;">Day (Index)</th>
+                                <th style="padding: 6px;">Status</th>
+                                <th style="padding: 6px;">Changed Count</th>
+                                <th style="padding: 6px;">➕ Added (Naye In)</th>
+                                <th style="padding: 6px;">➖ Removed (Hataye Out)</th>
+                                <th style="padding: 6px;">🔒 Stable (Same)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="changesLogTbody">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
             <div style="margin-top: 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; border-top: 1px solid rgba(232, 67, 147, 0.3); padding-top: 10px;">
                 <div style="font-size: 13px; line-height: 1.6;" id="magic-legend">
                     <span style="color: #fdcb6e;">⭐ <strong>Gold/Yellow Row:</strong> Sirf 1 match (1 hit)</span> &nbsp;|&nbsp;
@@ -1168,21 +1206,31 @@
         mode = mode || 'hit';
         var magicBtn = document.getElementById("magicBtn");
         var avoidBtn = document.getElementById("avoidBtn");
+        var solverBtn = document.getElementById("solverBtn");
+        var auditBtn = document.getElementById("auditBtn");
+        var fusionBtn = document.getElementById("fusionBtn");
         var resBox = document.getElementById("magic-results");
         var statsDiv = document.getElementById("magic-stats");
         var numList = document.getElementById("magic-nums-list");
         var countInput = document.getElementById("magicCountInput").value || 47;
+        var stepsInput = document.getElementById("stepSolverInput") ? document.getElementById("stepSolverInput").value : 4;
         var legendDiv = document.getElementById("magic-legend");
         var descP = document.getElementById("magic-desc");
 
         if (mode === 'avoid') {
             if (avoidBtn) { avoidBtn.innerText = "⏳ Finding Drop Numbers..."; avoidBtn.disabled = true; }
+        } else if (mode === 'solver') {
+            if (solverBtn) { solverBtn.innerText = "⏳ Auto-Fitting Steps..."; solverBtn.disabled = true; }
+        } else if (mode === 'audit') {
+            if (auditBtn) { auditBtn.innerText = "⏳ Auditing Days..."; auditBtn.disabled = true; }
+        } else if (mode === 'fusion') {
+            if (fusionBtn) { fusionBtn.innerText = "⏳ Fusing 4 Engines..."; fusionBtn.disabled = true; }
         } else {
             magicBtn.innerText = "⏳ Optimizing...";
             magicBtn.disabled = true;
         }
 
-        fetch('/inventory/magic/?count=' + countInput + '&mode=' + mode)
+        fetch('/inventory/magic/?count=' + countInput + '&steps=' + stepsInput + '&mode=' + mode)
             .then(response => response.json())
             .then(data => {
                 magicBtn.innerText = "✨ Find Magic Numbers";
@@ -1190,6 +1238,18 @@
                 if (avoidBtn) {
                     avoidBtn.innerText = "🚫 Find Avoid / Cut Numbers";
                     avoidBtn.disabled = false;
+                }
+                if (solverBtn) {
+                    solverBtn.innerText = "🎯 Step Solver (Auto-Fit)";
+                    solverBtn.disabled = false;
+                }
+                if (auditBtn) {
+                    auditBtn.innerText = "🔬 Day-Wise Pure Test";
+                    auditBtn.disabled = false;
+                }
+                if (fusionBtn) {
+                    fusionBtn.innerText = "⚡ 4-in-1 Fusion Master (95%)";
+                    fusionBtn.disabled = false;
                 }
                 resBox.style.display = "block";
                 
@@ -1206,6 +1266,42 @@
                         legendDiv.innerHTML = '<span style="color: #00ff88;">⭐ <strong>Green Row:</strong> 0 Leaks (100% Success - Ek bhi nahi aaya)</span> &nbsp;|&nbsp; ' +
                                               '<span style="color: #fdcb6e;">⚠️ <strong>Gold Row:</strong> 1 Leak</span> &nbsp;|&nbsp; ' +
                                               '<span style="color: #ff7675;">🚨 <strong>Red Row:</strong> 2+ Leaks</span>';
+                    }
+                } else if (mode === 'solver') {
+                    if (titleElement) {
+                        titleElement.innerText = "🎯 Step Solver: Auto-Fit for Max " + data.target_steps + " Steps (" + data.numbers.length + " Numbers Needed)";
+                        titleElement.style.color = "#00b894";
+                    }
+                    if (descP) {
+                        descP.innerText = "Mathematically calculated minimal set of numbers ensuring that in historical sequence, loss never exceeded " + (data.target_steps - 1) + " times (100% win within Step " + data.target_steps + ").";
+                    }
+                    if (legendDiv) {
+                        legendDiv.innerHTML = '<span style="color: #00ff88;">⭐ <strong>Green Row:</strong> Matched Auto-Fit Numbers</span> &nbsp;|&nbsp; ' +
+                                              '<span style="color: #ff4d4d;">🚨 <strong>Red Row:</strong> 0 Match (Wait for next step)</span>';
+                    }
+                } else if (mode === 'audit') {
+                    if (titleElement) {
+                        titleElement.innerText = "🔬 Pure Day-Wise Walk-Forward Audit (Target: Max " + data.target_steps + " Steps)";
+                        titleElement.style.color = "#a29bfe";
+                    }
+                    if (descP) {
+                        descP.innerText = "Har din strictly usse pichle dino ka data read karke test kiya gaya hai (Example: Day 100 par sirf Day 1-99 padha gaya). Zero hindsight / No lookahead.";
+                    }
+                    if (legendDiv) {
+                        legendDiv.innerHTML = '<span style="color: #00ff88;">✔ <strong>Green Row (PASS):</strong> Har win ' + data.target_steps + ' steps ke andar aayi</span> &nbsp;|&nbsp; ' +
+                                              '<span style="color: #ff4d4d;">🚨 <strong>Red Row (FAIL):</strong> ' + data.target_steps + '+ steps ka loss streak hua (Loss Hua)</span>';
+                    }
+                } else if (mode === 'fusion') {
+                    if (titleElement) {
+                        titleElement.innerText = "⚡ 4-in-1 Fusion Master: Exactly " + data.target_count + " Numbers (" + data.accuracy + "% Accuracy within " + data.target_steps + " Steps)";
+                        titleElement.style.color = "#f39c12";
+                    }
+                    if (descP) {
+                        descP.innerText = "Avoid (Dead Filter) + Magic (Daily Hits) + Step Solver (Streak Breaker) + Day-Wise Pure Audit — Teeno engines ko combine karke Day-Wise Walk-Forward se test kiya gaya Master Set.";
+                    }
+                    if (legendDiv) {
+                        legendDiv.innerHTML = '<span style="color: #00ff88;">✔ <strong>Green Row (PASS):</strong> Har win ' + data.target_steps + ' steps ke andar aayi</span> &nbsp;|&nbsp; ' +
+                                              '<span style="color: #ff4d4d;">🚨 <strong>Red Row (FAIL):</strong> ' + data.target_steps + '+ steps ka loss streak hua (Streak Failed)</span>';
                     }
                 } else {
                     if (titleElement) {
@@ -1230,11 +1326,62 @@
                     return s;
                 }).join(', ');
                 numList.innerHTML = numsFormattedHtml;
-                numList.style.color = mode === 'avoid' ? '#74b9ff' : '#00ff88';
+                numList.style.color = mode === 'avoid' ? '#74b9ff' : (mode === 'solver' ? '#00ff88' : (mode === 'audit' ? '#a29bfe' : (mode === 'fusion' ? '#f1c40f' : '#e84393')));
 
                 var numsFormatted = data.numbers.map(n => n < 10 ? '0'+n : ''+n);
 
-                if (data.row_stats) {
+                if (mode === 'fusion') {
+                    var aSum = data.audit_summary || {};
+                    var dist = data.step_distribution || {};
+                    var distHtml = "";
+                    for (var s = 1; s <= data.target_steps; s++) {
+                        var cnt = dist[s] || 0;
+                        var pct = aSum.total_wins > 0 ? ((cnt / aSum.total_wins) * 100).toFixed(1) : 0;
+                        distHtml += `Step ${s}: <strong style="color:#00ff88;">${cnt}</strong> (${pct}%) &nbsp;|&nbsp; `;
+                    }
+                    distHtml += `Fails (>${data.target_steps} steps): <strong style="color:${aSum.total_fails > 0 ? '#ff4d4d' : '#00ff88'};">${aSum.total_fails}</strong>`;
+
+                    statsDiv.innerHTML = `<strong>⚡ 4-in-1 Fusion Master Performance (Target: Max ${data.target_steps} Steps):</strong><br>` +
+                                         `Strict Walk-Forward Win Accuracy: <strong style="color:#00ff88; font-size:18px;">${data.accuracy}%</strong> (${aSum.total_wins} Wins within ${data.target_steps} Steps, only ${aSum.total_fails} Fails across all history!)<br>` +
+                                         `Day-Wise Result: <strong style="color:#00ff88;">${aSum.pass_days} / ${aSum.total_days} Pass Days (${aSum.pass_rate}%)</strong> &nbsp;|&nbsp; <strong style="color:#ff7675;">Fail Days: ${aSum.fail_days} (${aSum.fail_rate}%)</strong><br>` +
+                                         `Sequence Recovery Breakdown: ${distHtml}<br>` +
+                                         `Upcoming Next Game Prediction: <strong style="color:#f39c12; font-size:16px;">${data.numbers.length} Numbers</strong> (Locked to Budget: Exactly ${data.target_count} Numbers)`;
+                } else if (mode === 'audit') {
+                    var aSum = data.audit_summary || {};
+                    var dist = data.step_distribution || {};
+                    var distHtml = "";
+                    for (var s = 1; s <= data.target_steps; s++) {
+                        distHtml += `Step ${s}: <strong style="color:#00ff88;">${dist[s] || 0}</strong> &nbsp;|&nbsp; `;
+                    }
+                    distHtml += `Fails (>${data.target_steps} steps): <strong style="color:${(dist['fail'] || 0) > 0 ? '#ff4d4d' : '#00ff88'};">${dist['fail'] || 0}</strong>`;
+
+                    statsDiv.innerHTML = `<strong>Pure Walk-Forward Day-by-Day Audit (${aSum.total_days} Days Tested):</strong><br>` +
+                                         `100% Pass Days (Within ${data.target_steps} Steps): <strong style="color:#00ff88; font-size:16px;">${aSum.pass_days} Days (${aSum.pass_rate}%)</strong> &nbsp;|&nbsp; ` +
+                                         `Fail Days (> ${data.target_steps} Steps Streak): <strong style="color:#ff7675; font-size:16px;">${aSum.fail_days} Days (${aSum.fail_rate}%)</strong><br>` +
+                                         `Game Sequence Recovery: ${distHtml}<br>` +
+                                         `Upcoming Next Draw Prediction: <strong style="color:#a29bfe;">${data.numbers.length} Numbers</strong> (Trained on all ${aSum.total_days} days)`;
+                } else if (mode === 'solver') {
+                    var dist = data.step_distribution || {};
+                    var totalWins = 0;
+                    for (var s = 1; s <= data.target_steps; s++) {
+                        totalWins += (dist[s] || 0);
+                    }
+                    var distHtml = "";
+                    for (var s = 1; s <= data.target_steps; s++) {
+                        var cnt = dist[s] || 0;
+                        var pct = totalWins > 0 ? ((cnt / totalWins) * 100).toFixed(1) : 0;
+                        distHtml += `Step ${s}: <strong style="color:#00ff88;">${cnt}</strong> (${pct}%) &nbsp;|&nbsp; `;
+                    }
+                    var failCount = dist['fail'] || 0;
+                    distHtml += `Fails (>${data.target_steps} steps): <strong style="color:${failCount > 0 ? '#ff4d4d' : '#00ff88'};">${failCount}</strong>`;
+
+                    statsDiv.innerHTML = `<strong>Auto-Fit Strategy Result (Target: Win within ${data.target_steps} Steps):</strong><br>` +
+                                         `Minimal Numbers Needed: <strong style="color:#00ff88; font-size:16px;">${data.numbers.length} Numbers</strong> &nbsp;|&nbsp; ` +
+                                         `Max Consecutive Losses in History: <strong style="color:#00ff88;">${data.max_losing_streak} games (Pass!)</strong><br>` +
+                                         `Sequence Recovery Breakdown: ${distHtml}<br>` +
+                                         `Daily Matches Average: <strong style="color:#00cec9;">${data.row_stats ? data.row_stats.avg_hits : ''} / 6</strong> per day &nbsp;|&nbsp; ` +
+                                         `0-Hit Days in History: <strong style="color:#00ff88;">${data.row_stats ? data.row_stats.zero_hits : 0}</strong> (Har din kam se kam 1 baar pass!)`;
+                } else if (data.row_stats) {
                     if (mode === 'avoid') {
                         statsDiv.innerHTML = `<strong>True Walk-Forward Blind Test on ${data.row_stats.total_rows} Past Days (Avoid List):</strong><br>` +
                                              `0 Leaks Days (100% Success - None Came): <strong style="color:#00ff88;">${data.row_stats.zero_hits}</strong><br>` +
@@ -1250,18 +1397,173 @@
                     }
                 }
 
-                // Automatically highlight these numbers in the table using STRICT row validations
+                // Populate Tareeqa 2 Change Tracker Box
+                var tareeqa2Box = document.getElementById("tareeqa2-box");
+                var tareeqa2Text = document.getElementById("tareeqa2-summary-text");
+                var changesLogTbody = document.getElementById("changesLogTbody");
+                var upChange = data.upcoming_changes;
+                var dailyChanges = data.daily_changes || [];
+
+                if (tareeqa2Box && upChange) {
+                    tareeqa2Box.style.display = "block";
+                    if (upChange.changed_count === 0) {
+                        tareeqa2Text.innerHTML = "Upcoming game ke liye kal ke muqable <strong>0 numbers badle</strong> (🔒 100% same set, " + upChange.stable_count + " numbers unchanged)!";
+                    } else {
+                        var addBadge = upChange.added.length > 0 ? '<span style="color:#00ff88; font-weight:bold;">➕ In: ' + upChange.added.join(', ') + '</span>' : '';
+                        var remBadge = upChange.removed.length > 0 ? '<span style="color:#ff7675; font-weight:bold;">➖ Out: ' + upChange.removed.join(', ') + '</span>' : '';
+                        tareeqa2Text.innerHTML = "Upcoming game ke liye sirf <strong>" + upChange.changed_count + " numbers badle</strong> (" + addBadge + (addBadge && remBadge ? ' | ' : '') + remBadge + ") &nbsp;|&nbsp; <strong style='color:#00cec9;'>" + upChange.stable_count + " numbers Same (Stable)</strong> rahe!";
+                    }
+
+                    if (changesLogTbody) {
+                        var rowsHtml = "";
+                        dailyChanges.forEach(function(item) {
+                            var dayLabel = "Day " + item.day;
+                            var statusBadge = (item.has_fail !== undefined) 
+                                ? (item.has_fail ? '<span style="color:#ff4d4d; background:rgba(255,77,77,0.18); padding:1px 5px; border-radius:3px;">🚨 FAIL</span>' : '<span style="color:#00ff88; background:rgba(0,255,136,0.15); padding:1px 5px; border-radius:3px;">✔ PASS</span>')
+                                : '<span style="color:#b2bec3;">-</span>';
+                            var addList = (item.added && item.added.length > 0)
+                                ? item.added.map(function(n) { return '<span style="background:rgba(0,255,136,0.18); color:#00ff88; border:1px solid #00ff88; padding:1px 5px; border-radius:3px; margin-right:3px; display:inline-block;">+' + n + '</span>'; }).join('')
+                                : '<span style="color:#636e72;">None</span>';
+                            var remList = (item.removed && item.removed.length > 0)
+                                ? item.removed.map(function(n) { return '<span style="background:rgba(255,118,117,0.18); color:#ff7675; border:1px solid #ff7675; padding:1px 5px; border-radius:3px; margin-right:3px; display:inline-block;">-' + n + '</span>'; }).join('')
+                                : '<span style="color:#636e72;">None</span>';
+                            var chgCountBadge = item.changed_count === 0
+                                ? '<span style="color:#b2bec3; font-weight:bold;">0 (No change)</span>'
+                                : '<span style="color:#f1c40f; font-weight:bold;">' + item.changed_count + ' badle</span>';
+                            
+                            rowsHtml += '<tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">' +
+                                '<td style="padding: 6px; font-weight: bold; color: #dfe6e9;">' + dayLabel + '</td>' +
+                                '<td style="padding: 6px;">' + statusBadge + '</td>' +
+                                '<td style="padding: 6px;">' + chgCountBadge + '</td>' +
+                                '<td style="padding: 6px;">' + addList + '</td>' +
+                                '<td style="padding: 6px;">' + remList + '</td>' +
+                                '<td style="padding: 6px; color:#00cec9; font-weight:bold;">' + item.stable_count + ' Same</td>' +
+                            '</tr>';
+                        });
+                        changesLogTbody.innerHTML = rowsHtml;
+                    }
+                } else if (tareeqa2Box) {
+                    tareeqa2Box.style.display = "none";
+                }
+
                 var tbody = document.querySelector('.val-table tbody');
                 var rows = tbody.querySelectorAll('tr');
-                
-                rows.forEach(row => {
-                    var idx = row.getAttribute('data-index');
-                    var rowVal = (data.row_validations && idx) ? data.row_validations[idx] : null;
-                    var matchedList = rowVal ? rowVal.matched : [];
-                    var hitCount = rowVal ? rowVal.hits : 0;
-                    var totalValid = rowVal ? rowVal.total : 0;
 
-                    if (!rowVal) {
+                if (mode === 'audit' || mode === 'fusion') {
+                    rows.forEach(row => {
+                        var idx = row.getAttribute('data-index');
+                        var audit = (data.day_audits && idx) ? data.day_audits[idx] : null;
+                        var indexCell = row.cells[0];
+
+                        if (!audit) {
+                            for (var c = 1; c <= 6; c++) {
+                                var cell = row.cells[c];
+                                if (!cell) continue;
+                                var el = cell.querySelector('.actual-num');
+                                if (el) {
+                                    el.style.backgroundColor = '';
+                                    el.style.color = '';
+                                    el.style.border = '';
+                                    el.innerText = el.getAttribute('data-val');
+                                }
+                            }
+                            if (indexCell) {
+                                var countSpan = indexCell.querySelector('.magic-count');
+                                if (countSpan) countSpan.innerHTML = '<span style="color:#636e72; font-size:10px; margin-left:4px;">(Initial History)</span>';
+                            }
+                            row.style.backgroundColor = '';
+                            row.style.boxShadow = '';
+                            return;
+                        }
+
+                        var catRes = audit.cat_results || {};
+                        var colMap = {1: 'DSWR', 2: 'DLBZ', 3: 'SRGN', 4: 'FRBD', 5: 'GZBD', 6: 'GALI'};
+                        var isFusion = (mode === 'fusion');
+
+                        for (var c = 1; c <= 6; c++) {
+                            var cell = row.cells[c];
+                            if (!cell) continue;
+                            var el = cell.querySelector('.actual-num');
+                            if (!el) continue;
+                            var val = el.getAttribute('data-val');
+                            var catName = colMap[c];
+                            var r = catRes[catName];
+
+                            if (r && r.hit) {
+                                if (isFusion) {
+                                    el.style.backgroundColor = 'rgba(243, 156, 18, 0.25)';
+                                    el.style.color = '#f1c40f';
+                                    el.style.border = '1px solid #e17055';
+                                    el.style.borderRadius = '4px';
+                                    el.style.padding = '2px 4px';
+                                    el.style.display = 'inline-block';
+                                    el.style.fontWeight = 'bold';
+                                    el.innerText = '⚡ ' + val + ' (S' + r.step + ')';
+                                } else {
+                                    el.style.backgroundColor = 'rgba(108, 92, 231, 0.25)';
+                                    el.style.color = '#a29bfe';
+                                    el.style.border = '1px solid #6c5ce7';
+                                    el.style.borderRadius = '4px';
+                                    el.style.padding = '2px 4px';
+                                    el.style.display = 'inline-block';
+                                    el.style.fontWeight = 'bold';
+                                    el.innerText = '🔬 ' + val + ' (S' + r.step + ')';
+                                }
+                            } else {
+                                el.style.backgroundColor = '';
+                                el.style.color = '';
+                                el.style.border = '';
+                                el.style.borderRadius = '';
+                                el.style.padding = '';
+                                el.style.fontWeight = '';
+                                el.innerText = val;
+                            }
+                        }
+
+                        if (indexCell) {
+                            var countSpan = indexCell.querySelector('.magic-count');
+                            if (!countSpan) {
+                                countSpan = document.createElement('span');
+                                countSpan.className = 'magic-count';
+                                countSpan.style.marginLeft = '8px';
+                                countSpan.style.fontWeight = 'bold';
+                                countSpan.style.fontSize = '0.9em';
+                                indexCell.appendChild(countSpan);
+                            }
+                            var statusBadge = audit.has_fail 
+                                ? '<span style="color:#ff4d4d; font-size:11px; margin-left:5px; background:rgba(255,77,77,0.18); padding:1px 5px; border-radius:3px;">🚨 FAIL</span>'
+                                : '<span style="color:#00ff88; font-size:11px; margin-left:5px; background:rgba(0,255,136,0.15); padding:1px 5px; border-radius:3px;">✔ PASS</span>';
+                            var modelColor = isFusion ? '#f1c40f' : '#a29bfe';
+                            var modelBadge = '<span style="color:' + modelColor + '; font-size:10px; margin-left:4px;">[' + audit.model_size + ' Nums]</span>';
+                            var changeBadge = "";
+                            if (audit && audit.changes) {
+                                var ch = audit.changes;
+                                if (ch.changed_count > 0) {
+                                    var tipText = 'Changed: ' + ch.changed_count + ' | In: ' + (ch.added.join(', ') || 'None') + ' | Out: ' + (ch.removed.join(', ') || 'None');
+                                    changeBadge = ' <span title="' + tipText + '" style="cursor:help; background:rgba(0,206,201,0.22); color:#00cec9; border:1px solid #00cec9; font-size:10px; padding:1px 4px; border-radius:3px; margin-left:3px;">🔄 ' + ch.changed_count + 'Δ</span>';
+                                } else {
+                                    changeBadge = ' <span title="0 Changes: 100% same numbers as previous day" style="cursor:help; background:rgba(99,110,114,0.25); color:#b2bec3; font-size:10px; padding:1px 4px; border-radius:3px; margin-left:3px;">🔒 0Δ</span>';
+                                }
+                            }
+                            countSpan.innerHTML = '(' + audit.hits + '/' + audit.total + ')' + statusBadge + modelBadge + changeBadge;
+                        }
+
+                        if (audit.has_fail) {
+                            row.style.backgroundColor = 'rgba(255, 77, 77, 0.14)';
+                            row.style.boxShadow = 'inset 3px 0 0 #ff4d4d';
+                        } else {
+                            row.style.backgroundColor = 'rgba(0, 255, 136, 0.06)';
+                            row.style.boxShadow = 'inset 3px 0 0 #00ff88';
+                        }
+                    });
+                } else {
+                    // Automatically highlight these exact generated numbers across all rows in the table
+                    rows.forEach(row => {
+                        var idx = row.getAttribute('data-index');
+                        var matchedList = [];
+                        var hitCount = 0;
+                        var totalValid = 0;
+
                         for (var c = 1; c <= 6; c++) {
                             var cell = row.cells[c];
                             if (!cell) continue;
@@ -1276,36 +1578,53 @@
                                 }
                             }
                         }
-                    }
 
-                    for (var c = 1; c <= 6; c++) {
-                        var cell = row.cells[c];
-                        if (!cell) continue;
-                        var el = cell.querySelector('.actual-num');
-                        if (!el) continue;
-                        var val = el.getAttribute('data-val');
-                        if (val && val !== '-' && val !== 'None') {
-                            if (matchedList.includes(val)) {
-                                if (mode === 'avoid') {
-                                    el.style.backgroundColor = 'rgba(9, 132, 227, 0.25)';
-                                    el.style.color = '#74b9ff';
-                                    el.style.border = '1px solid #0984e3';
-                                    el.style.borderRadius = '4px';
-                                    el.style.padding = '2px 4px';
-                                    el.style.display = 'inline-block';
-                                    el.style.fontWeight = 'bold';
-                                    el.innerText = '🚫 ' + val;
+                        for (var c = 1; c <= 6; c++) {
+                            var cell = row.cells[c];
+                            if (!cell) continue;
+                            var el = cell.querySelector('.actual-num');
+                            if (!el) continue;
+                            var val = el.getAttribute('data-val');
+                            if (val && val !== '-' && val !== 'None') {
+                                if (numsFormatted.includes(val)) {
+                                    if (mode === 'avoid') {
+                                        el.style.backgroundColor = 'rgba(9, 132, 227, 0.25)';
+                                        el.style.color = '#74b9ff';
+                                        el.style.border = '1px solid #0984e3';
+                                        el.style.borderRadius = '4px';
+                                        el.style.padding = '2px 4px';
+                                        el.style.display = 'inline-block';
+                                        el.style.fontWeight = 'bold';
+                                        el.innerText = '🚫 ' + val;
+                                    } else if (mode === 'solver') {
+                                        el.style.backgroundColor = 'rgba(0, 184, 148, 0.25)';
+                                        el.style.color = '#00ff88';
+                                        el.style.border = '1px solid #00b894';
+                                        el.style.borderRadius = '4px';
+                                        el.style.padding = '2px 4px';
+                                        el.style.display = 'inline-block';
+                                        el.style.fontWeight = 'bold';
+                                        el.innerText = '🎯 ' + val;
+                                    } else {
+                                        el.style.backgroundColor = 'rgba(232, 67, 147, 0.2)';
+                                        el.style.color = '#e84393';
+                                        el.style.border = '1px solid #e84393';
+                                        el.style.borderRadius = '4px';
+                                        el.style.padding = '2px 4px';
+                                        el.style.display = 'inline-block';
+                                        el.style.fontWeight = 'bold';
+                                        el.innerText = '✨ ' + val;
+                                    }
                                 } else {
-                                    el.style.backgroundColor = 'rgba(232, 67, 147, 0.2)';
-                                    el.style.color = '#e84393';
-                                    el.style.border = '1px solid #e84393';
-                                    el.style.borderRadius = '4px';
-                                    el.style.padding = '2px 4px';
-                                    el.style.display = 'inline-block';
-                                    el.style.fontWeight = 'bold';
-                                    el.innerText = '✨ ' + val;
+                                    el.style.backgroundColor = '';
+                                    el.style.color = '';
+                                    el.style.border = '';
+                                    el.style.borderRadius = '';
+                                    el.style.padding = '';
+                                    el.style.fontWeight = '';
+                                    el.innerText = val;
                                 }
-                            } else {
+                            } else if (val && val !== '-') {
                                 el.style.backgroundColor = '';
                                 el.style.color = '';
                                 el.style.border = '';
@@ -1314,80 +1633,96 @@
                                 el.style.fontWeight = '';
                                 el.innerText = val;
                             }
-                        } else if (val && val !== '-') {
-                            el.style.backgroundColor = '';
-                            el.style.color = '';
-                            el.style.border = '';
-                            el.style.borderRadius = '';
-                            el.style.padding = '';
-                            el.style.fontWeight = '';
-                            el.innerText = val;
                         }
-                    }
-                    
-                    // Show count next to index
-                    var indexCell = row.cells[0];
-                    if (indexCell) {
-                        var countSpan = indexCell.querySelector('.magic-count');
-                        if (!countSpan) {
-                            countSpan = document.createElement('span');
-                            countSpan.className = 'magic-count';
-                            countSpan.style.marginLeft = '8px';
-                            countSpan.style.fontWeight = 'bold';
-                            countSpan.style.fontSize = '0.9em';
-                            indexCell.appendChild(countSpan);
+                        
+                        // Show count next to index
+                        var indexCell = row.cells[0];
+                        if (indexCell) {
+                            var countSpan = indexCell.querySelector('.magic-count');
+                            if (!countSpan) {
+                                countSpan = document.createElement('span');
+                                countSpan.className = 'magic-count';
+                                countSpan.style.marginLeft = '8px';
+                                countSpan.style.fontWeight = 'bold';
+                                countSpan.style.fontSize = '0.9em';
+                                indexCell.appendChild(countSpan);
+                            }
+                            if (totalValid > 0) {
+                                countSpan.innerText = '(' + hitCount + ')';
+                                if (mode === 'avoid') {
+                                    if (hitCount === 0) {
+                                        countSpan.style.color = '#00ff88'; // 0 leaks = Perfect
+                                    } else if (hitCount === 1) {
+                                        countSpan.style.color = '#fdcb6e'; // 1 leak
+                                    } else {
+                                        countSpan.style.color = '#ff7675'; // 2+ leaks
+                                    }
+                                } else if (mode === 'solver') {
+                                    if (hitCount === 0) {
+                                        countSpan.style.color = '#ff4d4d'; // Red for 0 match
+                                    } else {
+                                        countSpan.style.color = '#00ff88'; // Green for hit
+                                    }
+                                } else {
+                                    if (hitCount === 0) {
+                                        countSpan.style.color = '#ff4d4d'; // Red for 0 match
+                                    } else if (hitCount === 1) {
+                                        countSpan.style.color = '#fdcb6e'; // Gold for 1 match
+                                    } else {
+                                        countSpan.style.color = '#e84393'; // Pink for 2+ matches
+                                    }
+                                }
+                                var rowData = (data.row_validations && idx) ? data.row_validations[idx] : null;
+                                if (rowData && rowData.changes) {
+                                    var ch = rowData.changes;
+                                    if (ch.changed_count > 0) {
+                                        var tipText = 'Changed: ' + ch.changed_count + ' | In: ' + (ch.added.join(', ') || 'None') + ' | Out: ' + (ch.removed.join(', ') || 'None');
+                                        countSpan.innerHTML += ' <span title="' + tipText + '" style="cursor:help; background:rgba(0,206,201,0.22); color:#00cec9; border:1px solid #00cec9; font-size:10px; padding:1px 4px; border-radius:3px; margin-left:3px;">🔄 ' + ch.changed_count + 'Δ</span>';
+                                    } else {
+                                        countSpan.innerHTML += ' <span title="0 Changes: 100% same numbers as previous day" style="cursor:help; background:rgba(99,110,114,0.25); color:#b2bec3; font-size:10px; padding:1px 4px; border-radius:3px; margin-left:3px;">🔒 0Δ</span>';
+                                    }
+                                }
+                            } else {
+                                countSpan.innerText = '';
+                            }
                         }
+
+                        // Row highlights:
                         if (totalValid > 0) {
-                            countSpan.innerText = '(' + hitCount + ')';
                             if (mode === 'avoid') {
                                 if (hitCount === 0) {
-                                    countSpan.style.color = '#00ff88'; // 0 leaks = Perfect
-                                } else if (hitCount === 1) {
-                                    countSpan.style.color = '#fdcb6e'; // 1 leak
+                                    row.style.backgroundColor = 'rgba(0, 255, 136, 0.08)';
+                                    row.style.boxShadow = 'inset 3px 0 0 #00ff88';
+                                } else if (hitCount >= 2) {
+                                    row.style.backgroundColor = 'rgba(255, 118, 117, 0.12)';
+                                    row.style.boxShadow = 'inset 3px 0 0 #ff7675';
                                 } else {
-                                    countSpan.style.color = '#ff7675'; // 2+ leaks
+                                    row.style.backgroundColor = '';
+                                    row.style.boxShadow = '';
+                                }
+                            } else if (mode === 'solver') {
+                                if (hitCount === 0) {
+                                    row.style.backgroundColor = 'rgba(255, 77, 77, 0.16)';
+                                    row.style.boxShadow = 'inset 3px 0 0 #ff4d4d';
+                                } else {
+                                    row.style.backgroundColor = 'rgba(0, 184, 148, 0.08)';
+                                    row.style.boxShadow = 'inset 3px 0 0 #00b894';
                                 }
                             } else {
                                 if (hitCount === 0) {
-                                    countSpan.style.color = '#ff4d4d'; // Red for 0 match
+                                    row.style.backgroundColor = 'rgba(255, 77, 77, 0.16)';
+                                    row.style.boxShadow = 'inset 3px 0 0 #ff4d4d';
                                 } else if (hitCount === 1) {
-                                    countSpan.style.color = '#fdcb6e'; // Gold for 1 match
+                                    row.style.backgroundColor = 'rgba(253, 203, 110, 0.16)';
+                                    row.style.boxShadow = 'inset 3px 0 0 #fdcb6e';
                                 } else {
-                                    countSpan.style.color = '#e84393'; // Pink for 2+ matches
+                                    row.style.backgroundColor = '';
+                                    row.style.boxShadow = '';
                                 }
                             }
-                        } else {
-                            countSpan.innerText = '';
                         }
-                    }
-
-                    // Row highlights:
-                    if (totalValid > 0) {
-                        if (mode === 'avoid') {
-                            if (hitCount === 0) {
-                                row.style.backgroundColor = 'rgba(0, 255, 136, 0.08)';
-                                row.style.boxShadow = 'inset 3px 0 0 #00ff88';
-                            } else if (hitCount >= 2) {
-                                row.style.backgroundColor = 'rgba(255, 118, 117, 0.12)';
-                                row.style.boxShadow = 'inset 3px 0 0 #ff7675';
-                            } else {
-                                row.style.backgroundColor = '';
-                                row.style.boxShadow = '';
-                            }
-                        } else {
-                            if (hitCount === 0) {
-                                row.style.backgroundColor = 'rgba(255, 77, 77, 0.16)';
-                                row.style.boxShadow = 'inset 3px 0 0 #ff4d4d';
-                            } else if (hitCount === 1) {
-                                row.style.backgroundColor = 'rgba(253, 203, 110, 0.16)';
-                                row.style.boxShadow = 'inset 3px 0 0 #fdcb6e';
-                            } else {
-                                row.style.backgroundColor = '';
-                                row.style.boxShadow = '';
-                            }
-                        }
-                    }
-                });
+                    });
+                }
                 
             })
             .catch(err => {
@@ -1397,6 +1732,18 @@
                 if (avoidBtn) {
                     avoidBtn.innerText = "🚫 Find Avoid / Cut Numbers";
                     avoidBtn.disabled = false;
+                }
+                if (solverBtn) {
+                    solverBtn.innerText = "🎯 Step Solver (Auto-Fit)";
+                    solverBtn.disabled = false;
+                }
+                if (auditBtn) {
+                    auditBtn.innerText = "🔬 Day-Wise Pure Test";
+                    auditBtn.disabled = false;
+                }
+                if (fusionBtn) {
+                    fusionBtn.innerText = "⚡ 4-in-1 Fusion Master (95%)";
+                    fusionBtn.disabled = false;
                 }
             });
     }
@@ -1432,6 +1779,23 @@
         });
         var resBox = document.getElementById("magic-results");
         if (resBox) resBox.style.display = "none";
+        var t2Box = document.getElementById("tareeqa2-box");
+        if (t2Box) t2Box.style.display = "none";
+        var chLog = document.getElementById("changesLogContainer");
+        if (chLog) chLog.style.display = "none";
+    }
+
+    function toggleChangesLog() {
+        var c = document.getElementById("changesLogContainer");
+        var b = document.getElementById("changesLogToggleBtn");
+        if (!c) return;
+        if (c.style.display === "none" || c.style.display === "") {
+            c.style.display = "block";
+            if (b) b.innerText = "📋 Hide Day-by-Day Change History ▲";
+        } else {
+            c.style.display = "none";
+            if (b) b.innerText = "📋 View Day-by-Day Change History ▼";
+        }
     }
 
     // Call AI Rec on load

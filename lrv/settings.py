@@ -32,6 +32,7 @@ INSTALLED_APPS = [
     "apps.todos",
     "apps.money_management",
     "satta_king",
+    "apps.chat",
 ]
 
 MIDDLEWARE = [

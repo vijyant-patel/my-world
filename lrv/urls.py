@@ -39,6 +39,7 @@ urlpatterns = [
     path("pm/", include("apps.project_management.urls", namespace="project_management")),
     path('todos/', include('apps.todos.urls')),
     path('money/', include('apps.money_management.urls', namespace='money_management')),
+    path('chat/', include('apps.chat.urls', namespace='chat')),
 ]
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

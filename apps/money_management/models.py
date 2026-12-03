@@ -169,3 +169,86 @@ class PlannedPurchase(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class CompoundingPlan(models.Model):
+    RATE_TYPE_CHOICES = [
+        ('DAILY_PCT', 'Daily (%)'),
+        ('WEEKLY_PCT', 'Weekly (%)'),
+        ('MONTHLY_PCT', 'Monthly (%)'),
+        ('DAILY_FIXED', 'Fixed Daily (₹)'),
+    ]
+    CONTRIBUTION_TYPE_CHOICES = [
+        ('NONE', 'None'),
+        ('DEPOSIT', 'Deposits'),
+        ('WITHDRAWAL', 'Withdrawals'),
+    ]
+    CONTRIBUTION_FREQ_CHOICES = [
+        ('DAILY', 'Daily'),
+        ('WEEKLY', 'Weekly'),
+        ('MONTHLY', 'Monthly'),
+    ]
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='compounding_plans')
+    name = models.CharField(max_length=255, default='Daily Target Challenge')
+    principal_amount = models.DecimalField(max_digits=15, decimal_places=2, validators=[MinValueValidator(Decimal('1.00'))])
+    rate_value = models.DecimalField(max_digits=10, decimal_places=4)
+    rate_type = models.CharField(max_length=20, choices=RATE_TYPE_CHOICES, default='DAILY_PCT')
+
+    years = models.IntegerField(default=0)
+    months = models.IntegerField(default=0)
+    days = models.IntegerField(default=180)
+
+    include_all_days = models.BooleanField(default=True)
+    reinvest_rate = models.IntegerField(default=100)
+
+    contribution_type = models.CharField(max_length=15, choices=CONTRIBUTION_TYPE_CHOICES, default='NONE')
+    contribution_amount = models.DecimalField(max_digits=15, decimal_places=2, default=Decimal('0.00'))
+    contribution_freq = models.CharField(max_length=15, choices=CONTRIBUTION_FREQ_CHOICES, default='DAILY')
+
+    start_date = models.DateField()
+    projected_final_balance = models.DecimalField(max_digits=18, decimal_places=2, default=Decimal('0.00'))
+    projected_total_profit = models.DecimalField(max_digits=18, decimal_places=2, default=Decimal('0.00'))
+    projected_withdrawn_profit = models.DecimalField(max_digits=18, decimal_places=2, default=Decimal('0.00'))
+    total_steps = models.IntegerField(default=0)
+
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.name} (₹{self.principal_amount} @ {self.rate_value})"
+
+
+class CompoundingDayLog(models.Model):
+    STATUS_CHOICES = [
+        ('PENDING', 'Pending'),
+        ('ACHIEVED', 'Achieved'),
+        ('MISSED', 'Missed'),
+    ]
+
+    plan = models.ForeignKey(CompoundingPlan, on_delete=models.CASCADE, related_name='day_logs')
+    day_number = models.IntegerField()
+    date = models.DateField()
+
+    opening_balance = models.DecimalField(max_digits=18, decimal_places=2)
+    target_profit = models.DecimalField(max_digits=18, decimal_places=2)
+    reinvested_profit = models.DecimalField(max_digits=18, decimal_places=2)
+    withdrawn_profit = models.DecimalField(max_digits=18, decimal_places=2, default=Decimal('0.00'))
+    contribution = models.DecimalField(max_digits=18, decimal_places=2, default=Decimal('0.00'))
+    expected_closing_balance = models.DecimalField(max_digits=18, decimal_places=2)
+
+    status = models.CharField(max_length=15, choices=STATUS_CHOICES, default='PENDING')
+    actual_profit = models.DecimalField(max_digits=18, decimal_places=2, null=True, blank=True)
+    note = models.CharField(max_length=255, blank=True)
+    checked_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['day_number']
+        unique_together = ('plan', 'day_number')
+
+    def __str__(self):
+        return f"{self.plan.name} - Day {self.day_number} ({self.status})"

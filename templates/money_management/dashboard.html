@@ -275,6 +275,7 @@
             <p id="dashboard-date">Loading financial snapshot...</p>
         </div>
         <div class="action-group">
+            <a href="{% url 'money_management:targets' %}" class="btn-action" style="background: linear-gradient(135deg, #10b981, #059669); color: white; text-decoration: none; display: inline-flex; align-items: center;">🎯 Daily Targets (₹)</a>
             <button class="btn-action" style="background: linear-gradient(135deg, #0ea5e9, #3b82f6); color: white;" onclick="openModal('purchaseModal')">🎯 Can I Afford This?</button>
             <button class="btn-action btn-secondary" onclick="openModal('salaryModal')">+ Add Salary</button>
             <button class="btn-action btn-secondary" onclick="openModal('debtModal')">+ Add Debt</button>

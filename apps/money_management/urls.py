@@ -21,7 +21,14 @@ urlpatterns = [
     path('api/dashboard/summary/', views.DashboardAPIView.as_view({'get': 'summary'}), name='api_dashboard_summary'),
     path('api/strategies/compare/', views.StrategyAPIView.as_view({'get': 'compare'}), name='api_strategy_compare'),
     path('api/insights/recommendations/', views.InsightsAPIView.as_view({'get': 'recommendations'}), name='api_insights_recommendations'),
-    
-    # Frontend Template
+
+    # Daily Compounding & Target Tracker APIs
+    path('api/compounding/preview/', views.api_compounding_preview, name='api_compounding_preview'),
+    path('api/compounding/plans/', views.api_compounding_plans, name='api_compounding_plans'),
+    path('api/compounding/plans/<int:plan_id>/', views.api_compounding_plan_detail, name='api_compounding_plan_detail'),
+    path('api/compounding/days/<int:day_id>/toggle/', views.api_compounding_day_toggle, name='api_compounding_day_toggle'),
+
+    # Frontend Templates
     path('', views.MoneyDashboardView.as_view(), name='dashboard'),
+    path('targets/', views.CompoundingTargetsView.as_view(), name='targets'),
 ]
