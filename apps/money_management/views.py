@@ -108,6 +108,55 @@ class DebtViewSet(UserIsolatedViewSet):
             debt.outstanding_principal = Decimal('0.00')
             debt.is_closed = True
         debt.save()
+
+        if request.data.get('add_to_wallet'):
+            account = self.request.user.money_accounts.first()
+            if not account:
+                account = MoneyAccount.objects.create(user=self.request.user, name="Main Wallet", account_type="CASH")
+            tx_type = 'INCOME' if debt.debt_type == 'OWED_TO_ME' else 'DEBT_PAYMENT'
+            MoneyTransaction.objects.create(
+                user=self.request.user,
+                account=account,
+                transaction_type=tx_type,
+                amount=amount,
+                date=datetime.datetime.combine(pay_date, datetime.time(12, 0)),
+                description=note or f"{'Received from' if debt.debt_type == 'OWED_TO_ME' else 'Paid to'} {debt.contact.name if debt.contact else debt.name}"
+            )
+
+        return Response(DebtSerializer(debt).data)
+
+    @action(detail=True, methods=['post'])
+    def add_more(self, request, pk=None):
+        """Increase an existing receivable or payable balance and log it in transaction history."""
+        debt = self.get_object()
+        try:
+            amount = Decimal(str(request.data.get('amount') or '0'))
+        except Exception:
+            return Response({'error': 'Valid amount required.'}, status=400)
+
+        if amount <= 0:
+            return Response({'error': 'Amount must be greater than zero.'}, status=400)
+
+        note = (request.data.get('note') or '').strip()
+        pay_date_str = request.data.get('payment_date')
+        try:
+            pay_date = datetime.date.fromisoformat(pay_date_str) if pay_date_str else datetime.date.today()
+        except Exception:
+            pay_date = datetime.date.today()
+
+        DebtPayment.objects.create(
+            debt=debt,
+            amount=amount,
+            principal_allocated=-amount,
+            interest_allocated=Decimal('0.00'),
+            payment_date=pay_date,
+            notes=note or ('Added to Receivable' if debt.debt_type == 'OWED_TO_ME' else 'Added to Payable')
+        )
+
+        debt.original_principal += amount
+        debt.outstanding_principal += amount
+        debt.is_closed = False
+        debt.save()
         return Response(DebtSerializer(debt).data)
 
 class DebtPaymentViewSet(viewsets.ModelViewSet):
@@ -203,6 +252,7 @@ class DashboardAPIView(viewsets.ViewSet):
                 'debt_name': p.debt.name,
                 'debt_type': p.debt.debt_type,
                 'amount': float(p.amount),
+                'kind': 'ADD_MORE' if p.principal_allocated < 0 else 'SETTLE',
                 'payment_date': p.payment_date.isoformat(),
                 'notes': p.notes,
                 'remaining': float(p.debt.outstanding_principal),

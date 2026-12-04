@@ -571,10 +571,11 @@
             <button class="btn-close" onclick="closeModal('settleModal')">&times;</button>
         </div>
         <input type="hidden" id="settle-debt-id" value="">
+        <input type="hidden" id="settle-action-mode" value="SETTLE">
         <p id="settle-info" style="font-size: 0.9rem; color: var(--fin-text-muted); margin-top: 0;"></p>
         <div class="form-group">
             <label>Amount (₹)</label>
-            <input type="number" id="settle-amount" class="form-control" step="any" placeholder="Enter partial or full amount">
+            <input type="number" id="settle-amount" class="form-control" step="any" placeholder="Enter amount">
         </div>
         <div class="form-group">
             <label>Transaction Date</label>
@@ -582,7 +583,11 @@
         </div>
         <div class="form-group">
             <label>Note (Optional)</label>
-            <input type="text" id="settle-note" class="form-control" placeholder="e.g. Received via UPI / Paid in Cash">
+            <input type="text" id="settle-note" class="form-control" placeholder="e.g. Received via UPI / Added extra amount">
+        </div>
+        <div class="form-group" id="settle-wallet-row" style="display:flex; align-items:center; gap:0.5rem; margin-top:0.25rem;">
+            <input type="checkbox" id="settle-add-wallet" style="width:16px; height:16px; cursor:pointer;">
+            <label for="settle-add-wallet" style="margin:0; cursor:pointer; font-weight:500;">Also update Main Wallet &amp; Monthly Surplus</label>
         </div>
         <button class="btn-action btn-primary" style="width: 100%; margin-top: 0.5rem;" onclick="submitSettle()">Confirm Update</button>
     </div>
@@ -703,7 +708,8 @@
                             <div style="font-size: 1.15rem; font-weight: 700; color: var(--fin-success); margin-right: 0.25rem;">
                                 ${formatCurrency(d.outstanding_principal)}
                             </div>
-                            <button class="btn-action" style="padding: 0.3rem 0.65rem; font-size: 0.78rem; background: #10b981; color: white;" onclick="openSettleModal(${d.id}, '${escAttr(d.contact_name || d.name)}', ${d.outstanding_principal}, 'OWED_TO_ME')">+ Received</button>
+                            <button class="btn-action" style="padding: 0.3rem 0.65rem; font-size: 0.78rem; background: #10b981; color: white;" onclick="openSettleModal(${d.id}, '${escAttr(d.contact_name || d.name)}', ${d.outstanding_principal}, 'OWED_TO_ME', 'SETTLE')">+ Received</button>
+                            <button class="btn-action" style="padding: 0.3rem 0.6rem; font-size: 0.78rem; background: #0ea5e9; color: white;" onclick="openSettleModal(${d.id}, '${escAttr(d.contact_name || d.name)}', ${d.outstanding_principal}, 'OWED_TO_ME', 'ADD_MORE')">+ Add More</button>
                             <button class="btn-action btn-secondary" style="padding: 0.3rem 0.6rem; font-size: 0.78rem;" onclick="openHistoryModal(${d.id})">📜 History (${(d.payments || []).length})</button>
                             <button class="btn-action btn-secondary" style="padding: 0.3rem 0.6rem; font-size: 0.78rem;" onclick="editDebt(${d.id}, '${d.debt_type}', '${escAttr(d.contact_name)}', '${escAttr(d.name)}', ${d.outstanding_principal}, ${d.interest_rate}, '${d.borrowing_date}', '${d.due_date || ''}', '${escAttr(d.notes)}')">Edit</button>
                             <button class="btn-action btn-secondary" style="padding: 0.3rem 0.55rem; font-size: 0.78rem; color: #ef4444;" onclick="deleteDebt(${d.id})">✕</button>
@@ -728,7 +734,8 @@
                             <div style="font-size: 1.15rem; font-weight: 700; color: var(--fin-danger); margin-right: 0.25rem;">
                                 ${formatCurrency(d.outstanding_principal)}
                             </div>
-                            <button class="btn-action" style="padding: 0.3rem 0.65rem; font-size: 0.78rem; background: #ef4444; color: white;" onclick="openSettleModal(${d.id}, '${escAttr(d.contact_name || d.name)}', ${d.outstanding_principal}, 'I_OWE')">- Paid</button>
+                            <button class="btn-action" style="padding: 0.3rem 0.65rem; font-size: 0.78rem; background: #ef4444; color: white;" onclick="openSettleModal(${d.id}, '${escAttr(d.contact_name || d.name)}', ${d.outstanding_principal}, 'I_OWE', 'SETTLE')">- Paid</button>
+                            <button class="btn-action" style="padding: 0.3rem 0.6rem; font-size: 0.78rem; background: #0ea5e9; color: white;" onclick="openSettleModal(${d.id}, '${escAttr(d.contact_name || d.name)}', ${d.outstanding_principal}, 'I_OWE', 'ADD_MORE')">+ Add More</button>
                             <button class="btn-action btn-secondary" style="padding: 0.3rem 0.6rem; font-size: 0.78rem;" onclick="openHistoryModal(${d.id})">📜 History (${(d.payments || []).length})</button>
                             <button class="btn-action btn-secondary" style="padding: 0.3rem 0.6rem; font-size: 0.78rem;" onclick="editDebt(${d.id}, '${d.debt_type}', '${escAttr(d.contact_name)}', '${escAttr(d.name)}', ${d.outstanding_principal}, ${d.interest_rate}, '${d.borrowing_date}', '${d.due_date || ''}', '${escAttr(d.notes)}')">Edit</button>
                             <button class="btn-action btn-secondary" style="padding: 0.3rem 0.55rem; font-size: 0.78rem; color: #ef4444;" onclick="deleteDebt(${d.id})">✕</button>
@@ -752,6 +759,7 @@
                             <div class="data-item-meta">Original: ${formatCurrency(d.original_principal)} &middot; Settled ✅</div>
                         </div>
                         <div style="display: flex; gap: 0.45rem;">
+                            <button class="btn-action" style="padding: 0.25rem 0.55rem; font-size: 0.78rem; background: #0ea5e9; color: white;" onclick="openSettleModal(${d.id}, '${escAttr(d.contact_name || d.name)}', ${d.outstanding_principal}, '${d.debt_type}', 'ADD_MORE')">+ Add More</button>
                             <button class="btn-action btn-secondary" style="padding: 0.25rem 0.55rem; font-size: 0.78rem;" onclick="openHistoryModal(${d.id})">📜 History (${(d.payments || []).length})</button>
                             <button class="btn-action btn-secondary" style="padding: 0.25rem 0.55rem; font-size: 0.78rem; color: #ef4444;" onclick="deleteDebt(${d.id})">Delete</button>
                         </div>
@@ -944,9 +952,17 @@
         }
         container.innerHTML = payments.map(p => {
             const isRec = p.debt_type === 'OWED_TO_ME';
-            const badge = isRec
+            const isAddMore = p.kind === 'ADD_MORE';
+            let badge = isRec
                 ? '<span style="color:#059669; font-weight:700;">🟢 Received</span>'
                 : '<span style="color:#dc2626; font-weight:700;">🔴 Paid</span>';
+            let amtColor = isRec ? 'var(--fin-success)' : 'var(--fin-danger)';
+            let amtPrefix = isRec ? '+' : '-';
+            if (isAddMore) {
+                badge = '<span style="color:#0284c7; font-weight:700;">➕ Added to Balance</span>';
+                amtColor = '#0284c7';
+                amtPrefix = '+';
+            }
             const person = p.person_name ? `<strong>${p.person_name}</strong> &middot; ` : '';
             return `
                 <div class="data-item" style="flex-wrap: wrap; gap: 0.75rem;">
@@ -955,8 +971,8 @@
                         <div class="data-item-meta">Date: ${p.payment_date}${p.notes ? ' | Note: ' + p.notes : ''} | Remaining Balance: ${formatCurrency(p.remaining)}</div>
                     </div>
                     <div style="display: flex; align-items: center; gap: 0.75rem;">
-                        <div style="font-size: 1.1rem; font-weight: 700; color: ${isRec ? 'var(--fin-success)' : 'var(--fin-danger)'};">
-                            ${isRec ? '+' : '-'}${formatCurrency(p.amount)}
+                        <div style="font-size: 1.1rem; font-weight: 700; color: ${amtColor};">
+                            ${amtPrefix}${formatCurrency(p.amount)}
                         </div>
                         <button class="btn-action btn-secondary" style="padding: 0.25rem 0.55rem; font-size: 0.78rem;" onclick="openHistoryModal(${p.debt_id})">View Entry</button>
                     </div>
@@ -987,7 +1003,10 @@
             </div>
         `;
 
-        let running = orig;
+        const payments = d.payments || [];
+        const totalAddedLater = payments.filter(p => p.kind === 'ADD_MORE').reduce((s, p) => s + Number(p.amount || 0), 0);
+        const initialBase = Math.max(0, orig - totalAddedLater);
+        let running = initialBase;
         let rowsHtml = `
             <div class="data-item" style="background: #f8fafc;">
                 <div>
@@ -995,58 +1014,92 @@
                     <div class="data-item-meta">Date: ${d.borrowing_date}${d.notes ? ' | ' + d.notes : ''}</div>
                 </div>
                 <div style="text-align:right;">
-                    <div style="font-weight:700; color:#0f172a;">${formatCurrency(orig)}</div>
+                    <div style="font-weight:700; color:#0f172a;">${formatCurrency(initialBase)}</div>
                     <div style="font-size:0.78rem; color:#64748b;">Balance: ${formatCurrency(running)}</div>
                 </div>
             </div>
         `;
 
-        const payments = d.payments || [];
         if (payments.length === 0) {
-            rowsHtml += `<div style="padding: 1.25rem; text-align:center; color:#64748b; font-size:0.9rem;">No partial or full payments recorded yet.</div>`;
+            rowsHtml += `<div style="padding: 1.25rem; text-align:center; color:#64748b; font-size:0.9rem;">No transactions recorded yet.</div>`;
         } else {
             payments.forEach((p, idx) => {
                 const amt = Number(p.amount || 0);
-                running = Math.max(0, running - amt);
-                rowsHtml += `
-                    <div class="data-item">
-                        <div>
-                            <div class="data-item-title" style="color:${isRec ? '#059669' : '#dc2626'};">
-                                #${idx + 1} ${isRec ? '🟢 Received' : '🔴 Paid'} ${formatCurrency(amt)}
+                if (p.kind === 'ADD_MORE') {
+                    running = running + amt;
+                    rowsHtml += `
+                        <div class="data-item">
+                            <div>
+                                <div class="data-item-title" style="color:#0284c7;">
+                                    #${idx + 1} ➕ Added More ${formatCurrency(amt)}
+                                </div>
+                                <div class="data-item-meta">Date: ${p.payment_date}${p.notes ? ' | ' + p.notes : ''}</div>
                             </div>
-                            <div class="data-item-meta">Date: ${p.payment_date}${p.notes ? ' | ' + p.notes : ''}</div>
+                            <div style="text-align:right;">
+                                <div style="font-weight:700; color:#0284c7;">+${formatCurrency(amt)}</div>
+                                <div style="font-size:0.78rem; color:#64748b;">Balance: ${formatCurrency(running)}</div>
+                            </div>
                         </div>
-                        <div style="text-align:right;">
-                            <div style="font-weight:700; color:${isRec ? '#059669' : '#dc2626'};">${isRec ? '+' : '-'}${formatCurrency(amt)}</div>
-                            <div style="font-size:0.78rem; color:#64748b;">Remaining: ${formatCurrency(running)}</div>
+                    `;
+                } else {
+                    running = Math.max(0, running - amt);
+                    rowsHtml += `
+                        <div class="data-item">
+                            <div>
+                                <div class="data-item-title" style="color:${isRec ? '#059669' : '#dc2626'};">
+                                    #${idx + 1} ${isRec ? '🟢 Received' : '🔴 Paid'} ${formatCurrency(amt)}
+                                </div>
+                                <div class="data-item-meta">Date: ${p.payment_date}${p.notes ? ' | ' + p.notes : ''}</div>
+                            </div>
+                            <div style="text-align:right;">
+                                <div style="font-weight:700; color:${isRec ? '#059669' : '#dc2626'};">${isRec ? '+' : '-'}${formatCurrency(amt)}</div>
+                                <div style="font-size:0.78rem; color:#64748b;">Remaining: ${formatCurrency(running)}</div>
+                            </div>
                         </div>
-                    </div>
-                `;
+                    `;
+                }
             });
         }
 
         document.getElementById('history-timeline-list').innerHTML = rowsHtml;
     }
 
-    function openSettleModal(id, label, remaining, dtype) {
+    function openSettleModal(id, label, remaining, dtype, mode) {
+        mode = mode || 'SETTLE';
         openModal('settleModal');
         document.getElementById('settle-debt-id').value = id;
-        document.getElementById('settle-modal-title').textContent = dtype === 'OWED_TO_ME' ? '🟢 Record Amount Received' : '🔴 Record Amount Paid';
-        document.getElementById('settle-info').innerHTML = `<strong>${label}</strong> — Remaining balance: <strong>${formatCurrency(remaining)}</strong>`;
-        document.getElementById('settle-amount').value = remaining;
+        document.getElementById('settle-action-mode').value = mode;
+        const walletRow = document.getElementById('settle-wallet-row');
+        document.getElementById('settle-add-wallet').checked = false;
+
+        if (mode === 'ADD_MORE') {
+            document.getElementById('settle-modal-title').textContent = dtype === 'OWED_TO_ME' ? '➕ Add More to Receivable' : '➕ Add More to Payable';
+            document.getElementById('settle-info').innerHTML = `<strong>${label}</strong> — Current balance: <strong>${formatCurrency(remaining)}</strong>`;
+            document.getElementById('settle-amount').value = '';
+            if (walletRow) walletRow.style.display = 'none';
+        } else {
+            document.getElementById('settle-modal-title').textContent = dtype === 'OWED_TO_ME' ? '🟢 Record Amount Received' : '🔴 Record Amount Paid';
+            document.getElementById('settle-info').innerHTML = `<strong>${label}</strong> — Remaining balance: <strong>${formatCurrency(remaining)}</strong>`;
+            document.getElementById('settle-amount').value = remaining;
+            if (walletRow) walletRow.style.display = 'flex';
+        }
         document.getElementById('settle-date').value = new Date().toISOString().split('T')[0];
         document.getElementById('settle-note').value = '';
     }
 
     async function submitSettle() {
         const id = document.getElementById('settle-debt-id').value;
+        const mode = document.getElementById('settle-action-mode').value || 'SETTLE';
         const amount = document.getElementById('settle-amount').value;
         const payment_date = document.getElementById('settle-date').value;
         const note = document.getElementById('settle-note').value;
-        const res = await fetch(`/money/api/debts/${id}/settle/`, {
+        const add_to_wallet = document.getElementById('settle-add-wallet').checked;
+        const endpoint = mode === 'ADD_MORE' ? `/money/api/debts/${id}/add_more/` : `/money/api/debts/${id}/settle/`;
+
+        const res = await fetch(endpoint, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
-            body: JSON.stringify({ amount: amount, payment_date: payment_date, note: note })
+            body: JSON.stringify({ amount: amount, payment_date: payment_date, note: note, add_to_wallet: add_to_wallet })
         });
         if (res.ok) {
             closeModal('settleModal');

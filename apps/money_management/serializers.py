@@ -61,6 +61,7 @@ class DebtSerializer(serializers.ModelSerializer):
             {
                 'id': p.id,
                 'amount': float(p.amount),
+                'kind': 'ADD_MORE' if p.principal_allocated < 0 else 'SETTLE',
                 'payment_date': p.payment_date.isoformat(),
                 'notes': p.notes,
                 'created_at': p.created_at.isoformat(),
