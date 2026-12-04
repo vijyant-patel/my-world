@@ -53,8 +53,62 @@ class IncomeSourceViewSet(UserIsolatedViewSet):
     serializer_class = IncomeSourceSerializer
 
 class DebtViewSet(UserIsolatedViewSet):
-    queryset = Debt.objects.all()
+    queryset = Debt.objects.all().select_related('contact').prefetch_related('payments').order_by('-created_at')
     serializer_class = DebtSerializer
+
+    def _resolve_contact(self, serializer):
+        person_name = (serializer.validated_data.pop('person_name', '') or '').strip()
+        if person_name:
+            contact, _ = FinancialContact.objects.get_or_create(
+                user=self.request.user,
+                name=person_name
+            )
+            return contact
+        return serializer.validated_data.get('contact')
+
+    def perform_create(self, serializer):
+        contact = self._resolve_contact(serializer)
+        serializer.save(user=self.request.user, contact=contact)
+
+    def perform_update(self, serializer):
+        contact = self._resolve_contact(serializer)
+        kwargs = {'contact': contact} if contact is not None else {}
+        serializer.save(**kwargs)
+
+    @action(detail=True, methods=['post'])
+    def settle(self, request, pk=None):
+        """Record a partial or full settlement/payment for a Hisaab (Lena/Dena) entry."""
+        debt = self.get_object()
+        try:
+            amount = Decimal(str(request.data.get('amount') or '0'))
+        except Exception:
+            return Response({'error': 'Valid amount required.'}, status=400)
+
+        if amount <= 0:
+            return Response({'error': 'Amount must be greater than zero.'}, status=400)
+
+        note = (request.data.get('note') or '').strip()
+        pay_date_str = request.data.get('payment_date')
+        try:
+            pay_date = datetime.date.fromisoformat(pay_date_str) if pay_date_str else datetime.date.today()
+        except Exception:
+            pay_date = datetime.date.today()
+
+        DebtPayment.objects.create(
+            debt=debt,
+            amount=amount,
+            principal_allocated=amount,
+            interest_allocated=Decimal('0.00'),
+            payment_date=pay_date,
+            notes=note or ('Received' if debt.debt_type == 'OWED_TO_ME' else 'Paid')
+        )
+
+        debt.outstanding_principal = max(Decimal('0.00'), debt.outstanding_principal - amount)
+        if debt.outstanding_principal <= Decimal('0.00'):
+            debt.outstanding_principal = Decimal('0.00')
+            debt.is_closed = True
+        debt.save()
+        return Response(DebtSerializer(debt).data)
 
 class DebtPaymentViewSet(viewsets.ModelViewSet):
     queryset = DebtPayment.objects.all()
@@ -133,14 +187,43 @@ class DashboardAPIView(viewsets.ViewSet):
         net_worth_data = CashFlowService.get_net_worth(request.user)
         cash_flow_data = CashFlowService.get_monthly_cash_flow(request.user, now.year, now.month)
         
-        # Fetch Debts and Income sources for UI display
-        active_debts = DebtSerializer(Debt.objects.filter(user=request.user, is_closed=False), many=True).data
+        # Fetch Receivables (OWED_TO_ME), Payables (I_OWE), Payment History & Income sources
+        active_qs = Debt.objects.filter(user=request.user, is_closed=False).select_related('contact').prefetch_related('payments').order_by('-created_at')
+        closed_qs = Debt.objects.filter(user=request.user, is_closed=True).select_related('contact').prefetch_related('payments').order_by('-updated_at')[:15]
+        active_debts = DebtSerializer(active_qs, many=True).data
+        closed_debts = DebtSerializer(closed_qs, many=True).data
         income_sources = IncomeSourceSerializer(IncomeSource.objects.filter(user=request.user, is_active=True), many=True).data
-        
+
+        recent_pay_qs = DebtPayment.objects.filter(debt__user=request.user).select_related('debt', 'debt__contact').order_by('-payment_date', '-created_at')[:40]
+        recent_payments = [
+            {
+                'id': p.id,
+                'debt_id': p.debt_id,
+                'person_name': p.debt.contact.name if p.debt.contact else '',
+                'debt_name': p.debt.name,
+                'debt_type': p.debt.debt_type,
+                'amount': float(p.amount),
+                'payment_date': p.payment_date.isoformat(),
+                'notes': p.notes,
+                'remaining': float(p.debt.outstanding_principal),
+            }
+            for p in recent_pay_qs
+        ]
+
+        to_receive = sum((d.outstanding_principal for d in active_qs if d.debt_type == 'OWED_TO_ME'), Decimal('0.00'))
+        to_pay = sum((d.outstanding_principal for d in active_qs if d.debt_type == 'I_OWE'), Decimal('0.00'))
+
         return Response({
             'net_worth': net_worth_data,
             'cash_flow': cash_flow_data,
             'debts': active_debts,
+            'closed_debts': closed_debts,
+            'recent_payments': recent_payments,
+            'hisaab_summary': {
+                'to_receive': float(to_receive),
+                'to_pay': float(to_pay),
+                'net_hisaab': float(to_receive - to_pay),
+            },
             'income_sources': income_sources,
             'month': now.strftime("%B %Y")
         })

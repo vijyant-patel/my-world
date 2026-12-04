@@ -1,0 +1,566 @@
+{% extends "interviews/base.html" %}
+{% load static %}
+
+{% block title %}SDE-2 & GenAI Mastery Hub (5 YOE) - LRV Interviews{% endblock %}
+{% block nav_roadmap %}bg-indigo-50 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 font-semibold{% endblock %}
+
+{% block extra_css %}
+<style>
+    .code-block {
+        background: #0b1120;
+        color: #e2e8f0;
+        border: 1px solid #334155;
+        border-radius: 12px;
+        padding: 1.25rem;
+        font-family: 'Fira Code', ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 0.9rem;
+        line-height: 1.65;
+        overflow-x: auto;
+        white-space: pre;
+    }
+    .prose-list ul {
+        list-style-type: disc;
+        padding-left: 1.4rem;
+    }
+    .prose-list li {
+        margin-bottom: 0.75rem;
+        line-height: 1.75;
+        font-size: 0.98rem;
+    }
+    .prose-list code {
+        background: rgba(99, 102, 241, 0.2);
+        color: #a5b4fc;
+        padding: 0.14rem 0.42rem;
+        border-radius: 5px;
+        font-size: 0.88em;
+    }
+    .mermaid-box {
+        width: 100%;
+        min-height: 260px;
+        overflow-x: auto;
+        padding: 1rem;
+    }
+    .mermaid-box svg {
+        max-width: none !important;
+        min-width: 700px;
+        width: 100%;
+        height: auto !important;
+        margin: 0 auto;
+        display: block;
+    }
+    .mermaid-modal-inner svg {
+        max-width: none !important;
+        width: 100% !important;
+        min-width: 900px;
+        height: auto !important;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="w-full max-w-none mx-auto pb-14" x-data="roadmapApp()" x-init="init()">
+
+    <!-- Hero Header & Progress Bar -->
+    <div class="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white rounded-2xl p-5 md:p-6 mb-5 border border-indigo-500/30 shadow-xl">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+            <div>
+                <div class="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider bg-indigo-500/20 text-indigo-300 px-3 py-1 rounded-full border border-indigo-400/30 mb-2">
+                    🚀 5 YOE SDE-2 &middot; Python / Django / Distributed Backend &middot; GenAI / RAG / Agents
+                </div>
+                <h1 class="text-2xl md:text-3xl font-extrabold tracking-tight">SDE-2 + GenAI Mastery Roadmap</h1>
+                <p class="text-slate-300 text-sm mt-1">
+                    18 High-Impact Chapters &bull; English + Roman Hinglish &bull; Full-Size Visual Diagrams &bull; 5-YOE Interview Scripts
+                </p>
+            </div>
+
+            <!-- Overall Progress Widget -->
+            <div class="bg-slate-800/80 border border-slate-700 rounded-xl p-4 min-w-[260px]">
+                <div class="flex justify-between items-center text-xs font-semibold text-slate-300 mb-1.5">
+                    <span>Mastery Progress</span>
+                    <span class="text-emerald-400 font-bold" x-text="`${masteredCount} / ${totalCount} (${progressPct}%)`"></span>
+                </div>
+                <div class="w-full h-2.5 bg-slate-700 rounded-full overflow-hidden mb-2">
+                    <div class="h-full bg-gradient-to-r from-emerald-400 to-cyan-400 transition-all duration-300" :style="`width: ${progressPct}%`"></div>
+                </div>
+                <div class="flex justify-between text-xs text-slate-400">
+                    <span>✅ Mastered: <strong class="text-white" x-text="masteredCount"></strong></span>
+                    <span>🔁 Revise: <strong class="text-amber-400" x-text="reviseCount"></strong></span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Controls Toolbar: Language Mode, Focus Mode, Cheat-Sheet & Search -->
+        <div class="mt-4 pt-4 border-t border-slate-700/70 flex flex-wrap items-center justify-between gap-3">
+            <!-- Language Toggle -->
+            <div class="flex items-center gap-1.5 bg-slate-900/90 p-1 rounded-lg border border-slate-700">
+                <span class="text-xs text-slate-400 px-2 font-semibold">Language:</span>
+                <button @click="lang = 'both'" :class="lang === 'both' ? 'bg-indigo-600 text-white' : 'text-slate-300 hover:bg-slate-800'" class="px-3 py-1.5 rounded-md text-xs font-bold transition">
+                    🇮🇳🇬🇧 Both
+                </button>
+                <button @click="lang = 'hi'" :class="lang === 'hi' ? 'bg-indigo-600 text-white' : 'text-slate-300 hover:bg-slate-800'" class="px-3 py-1.5 rounded-md text-xs font-bold transition">
+                    🇮🇳 Roman Hinglish
+                </button>
+                <button @click="lang = 'en'" :class="lang === 'en' ? 'bg-indigo-600 text-white' : 'text-slate-300 hover:bg-slate-800'" class="px-3 py-1.5 rounded-md text-xs font-bold transition">
+                    🇬🇧 English
+                </button>
+            </div>
+
+            <!-- Focus Mode, Cheat-Sheet & Search -->
+            <div class="flex items-center gap-2 flex-wrap flex-1 justify-end">
+                <button @click="focusMode = !focusMode"
+                        :class="focusMode ? 'bg-cyan-500 text-slate-950 border-cyan-400' : 'bg-slate-800 text-cyan-300 border-slate-600 hover:bg-slate-700'"
+                        class="px-3 py-1.5 rounded-lg text-xs font-bold border transition">
+                    <span x-text="focusMode ? '📖 Show Chapter List' : '📖 Full-Width Reader'"></span>
+                </button>
+                <button @click="cheatSheetMode = !cheatSheetMode"
+                        :class="cheatSheetMode ? 'bg-amber-500 text-slate-950 border-amber-400' : 'bg-slate-800 text-amber-300 border-slate-600 hover:bg-slate-700'"
+                        class="px-3 py-1.5 rounded-lg text-xs font-bold border transition">
+                    <span x-text="cheatSheetMode ? '⚡ Quick Cheat-Sheet ON' : '⚡ Quick Cheat-Sheet Mode'"></span>
+                </button>
+                <input type="text" x-model="searchQuery" placeholder="🔍 Search topic (RAG, Kafka, Redis, LangGraph, Django...)"
+                       class="bg-slate-900 border border-slate-700 text-white text-xs rounded-lg px-3 py-2 w-full sm:w-64 focus:outline-none focus:border-indigo-400">
+            </div>
+        </div>
+    </div>
+
+    <!-- Track Filter Tabs -->
+    <div class="flex flex-wrap gap-2 mb-5">
+        <button @click="selectTrack('all')"
+                :class="activeTrack === 'all' ? 'bg-indigo-600 text-white shadow' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700'"
+                class="px-4 py-2 rounded-lg text-xs font-bold transition">
+            📚 All Topics (<span x-text="topics.length"></span>)
+        </button>
+        <button @click="selectTrack('genai')"
+                :class="activeTrack === 'genai' ? 'bg-indigo-600 text-white shadow' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700'"
+                class="px-4 py-2 rounded-lg text-xs font-bold transition">
+            🤖 GenAI, RAG &amp; Agents (Steps 1–11)
+        </button>
+        <button @click="selectTrack('backend')"
+                :class="activeTrack === 'backend' ? 'bg-emerald-600 text-white shadow' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700'"
+                class="px-4 py-2 rounded-lg text-xs font-bold transition">
+            ⚙️ Python, Django, Kafka, Redis, AWS (12–16)
+        </button>
+        <button @click="selectTrack('design_dsa')"
+                :class="activeTrack === 'design_dsa' ? 'bg-amber-600 text-white shadow' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700'"
+                class="px-4 py-2 rounded-lg text-xs font-bold transition">
+            🏗️ HLD Food Delivery, LLD &amp; DSA (17–18)
+        </button>
+        <button @click="selectTrack('revise')"
+                :class="activeTrack === 'revise' ? 'bg-rose-600 text-white shadow' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700'"
+                class="px-4 py-2 rounded-lg text-xs font-bold transition">
+            🔁 Needs Revision (<span x-text="reviseCount"></span>)
+        </button>
+    </div>
+
+    <!-- Main Layout: Sleek 3-col Index + Spacious 9-col (or Full 12-col Focus) Reader -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+        <!-- Left Chapter List (Hidden in Focus Mode) -->
+        <div x-show="!focusMode" class="lg:col-span-3 space-y-2 max-h-[82vh] overflow-y-auto pr-1">
+            <template x-for="topic in filteredTopics" :key="topic.slug">
+                <div @click="selectTopic(topic.slug)"
+                     :class="selectedSlug === topic.slug ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/70 ring-1 ring-indigo-500' : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-slate-400 dark:hover:border-slate-500'"
+                     class="p-3 rounded-xl border cursor-pointer transition shadow-sm">
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300" x-text="topic.badge"></span>
+                            <h3 class="font-bold text-xs md:text-sm mt-1.5 text-slate-900 dark:text-white leading-snug" x-text="`${topic.order}. ${topic.title}`"></h3>
+                        </div>
+                        <span class="text-sm shrink-0" :title="topic.user_status">
+                            <template x-if="topic.user_status === 'MASTERED'"><span>✅</span></template>
+                            <template x-if="topic.user_status === 'REVISE'"><span>🔁</span></template>
+                            <template x-if="topic.user_status === 'NOT_STARTED'"><span>⬜</span></template>
+                        </span>
+                    </div>
+                </div>
+            </template>
+
+            <div x-show="filteredTopics.length === 0" class="p-6 text-center bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 text-sm text-slate-500">
+                No topics match your current filter.
+            </div>
+        </div>
+
+        <!-- Right Chapter Content Reader -->
+        <div :class="focusMode ? 'lg:col-span-12' : 'lg:col-span-9'" x-show="activeTopic">
+            <template x-if="activeTopic">
+                <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-lg overflow-hidden">
+
+                    <!-- Chapter Header & Tick Action Buttons -->
+                    <div class="p-5 md:p-6 border-b border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/90">
+                        <div class="flex flex-wrap items-center justify-between gap-3 mb-2">
+                            <span class="text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300" x-text="activeTopic.badge"></span>
+                            <div class="flex items-center gap-1.5">
+                                <button @click="updateProgress(activeTopic.slug, 'MASTERED')"
+                                        :class="activeTopic.user_status === 'MASTERED' ? 'bg-emerald-600 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:bg-emerald-600 hover:text-white'"
+                                        class="px-3 py-1.5 rounded-lg text-xs font-bold transition">
+                                    ✅ Mastered
+                                </button>
+                                <button @click="updateProgress(activeTopic.slug, 'REVISE')"
+                                        :class="activeTopic.user_status === 'REVISE' ? 'bg-amber-500 text-slate-950' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:bg-amber-500 hover:text-slate-950'"
+                                        class="px-3 py-1.5 rounded-lg text-xs font-bold transition">
+                                    🔁 Revise
+                                </button>
+                                <button x-show="activeTopic.user_status !== 'NOT_STARTED'"
+                                        @click="updateProgress(activeTopic.slug, 'NOT_STARTED')"
+                                        class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-300 transition">
+                                    ↺ Reset
+                                </button>
+                            </div>
+                        </div>
+
+                        <h2 class="text-2xl md:text-3xl font-extrabold text-slate-900 dark:text-white leading-tight" x-text="`${activeTopic.order}. ${activeTopic.title}`"></h2>
+                        <p class="text-sm text-indigo-600 dark:text-indigo-400 font-medium mt-1.5" x-text="activeTopic.subtitle"></p>
+                    </div>
+
+                    <div class="p-5 md:p-7 space-y-7">
+
+                        <!-- 1. Everyday Simple Analogy (Stacked Full-Width for Easy Reading) -->
+                        <div class="rounded-xl p-5 border border-amber-300/60 dark:border-amber-500/30 bg-amber-50/70 dark:bg-amber-950/20">
+                            <div class="text-xs font-extrabold uppercase tracking-wider text-amber-700 dark:text-amber-400 mb-3">
+                                💡 Easy Analogy (Bilkul Aasan Bhasha Me)
+                            </div>
+                            <div class="space-y-3">
+                                <div x-show="lang === 'hi' || lang === 'both'" class="text-[15.5px] text-slate-900 dark:text-slate-100 leading-7">
+                                    <span x-show="lang === 'both'" class="inline-block text-[11px] font-bold uppercase bg-indigo-500/25 text-indigo-300 px-2 py-0.5 rounded mr-1.5">🇮🇳 Hinglish</span>
+                                    <span x-html="activeTopic.analogy_hi"></span>
+                                </div>
+                                <div x-show="lang === 'en' || lang === 'both'" class="text-[15.5px] text-slate-800 dark:text-slate-200 leading-7 pt-2 border-t border-amber-500/20" :class="lang === 'en' ? 'border-t-0 pt-0' : ''">
+                                    <span x-show="lang === 'both'" class="inline-block text-[11px] font-bold uppercase bg-slate-200 dark:bg-slate-700 px-2 py-0.5 rounded mr-1.5">🇬🇧 English</span>
+                                    <span x-html="activeTopic.analogy_en"></span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 2. Visual Architecture Diagram Photo + Large Zoomable Flowchart -->
+                        <div class="space-y-5">
+                            <template x-if="activeTopic.image">
+                                <div class="rounded-xl overflow-hidden border border-slate-700 bg-slate-950 shadow-lg">
+                                    <div class="px-4 py-2.5 bg-slate-900 border-b border-slate-800 flex justify-between items-center">
+                                        <span class="text-xs font-bold text-cyan-400">🖼️ Visual Architecture Diagram Photo (Click Photo for Full Screen)</span>
+                                        <button @click="zoomImage = '/static/' + activeTopic.image" class="px-3 py-1 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 text-xs font-bold hover:bg-cyan-500 hover:text-slate-950 transition">🔍 Full Screen Zoom</button>
+                                    </div>
+                                    <img :src="'/static/' + activeTopic.image"
+                                         @click="zoomImage = '/static/' + activeTopic.image"
+                                         alt="Architecture Diagram"
+                                         class="w-full max-h-[650px] object-contain cursor-zoom-in bg-slate-950 p-3">
+                                </div>
+                            </template>
+
+                            <!-- Large Zoomable Mermaid Visual Flow Diagram -->
+                            <div class="rounded-xl border border-slate-600 bg-slate-950 overflow-hidden shadow-md">
+                                <div class="px-4 py-2.5 bg-slate-900 border-b border-slate-800 flex flex-wrap justify-between items-center gap-2">
+                                    <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">
+                                        🔀 Step-by-Step Architecture Flow Diagram
+                                    </span>
+                                    <div class="flex items-center gap-1.5">
+                                        <button @click="changeDiagramZoom(-15)" class="px-2.5 py-1 rounded bg-slate-800 border border-slate-700 text-slate-200 text-xs font-bold hover:bg-slate-700" title="Zoom Out">➖</button>
+                                        <span class="text-xs font-mono text-slate-300 px-1" x-text="diagramScale + '%'"></span>
+                                        <button @click="changeDiagramZoom(15)" class="px-2.5 py-1 rounded bg-slate-800 border border-slate-700 text-slate-200 text-xs font-bold hover:bg-slate-700" title="Zoom In">➕</button>
+                                        <button @click="openDiagramModal()" class="ml-1 px-3 py-1 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-xs font-bold hover:bg-emerald-500 hover:text-slate-950 transition">
+                                            🔍 Full Screen Diagram
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="overflow-x-auto p-4 bg-slate-950">
+                                    <div id="mermaidTarget" class="mermaid-box text-white transition-transform origin-top-left" :style="`width: ${diagramScale}%;`"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 3. Deep-Dive Concepts (Full-Width Stacked Cards — Super Easy to Read) -->
+                        <div x-show="!cheatSheetMode" class="space-y-4">
+                            <div class="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                📖 Core Concepts &amp; Production Details
+                            </div>
+                            <div class="space-y-4">
+                                <div x-show="lang === 'hi' || lang === 'both'"
+                                     class="p-5 rounded-xl border border-indigo-200 dark:border-indigo-700/60 bg-indigo-50/40 dark:bg-indigo-950/30 text-slate-900 dark:text-slate-100 prose-list">
+                                    <div class="text-xs font-bold uppercase text-indigo-600 dark:text-indigo-400 mb-3">🇮🇳 Roman Hinglish Explanation</div>
+                                    <div x-html="activeTopic.core_hi"></div>
+                                </div>
+                                <div x-show="lang === 'en' || lang === 'both'"
+                                     class="p-5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/60 text-slate-800 dark:text-slate-200 prose-list">
+                                    <div class="text-xs font-bold uppercase text-blue-600 dark:text-blue-400 mb-3">🇬🇧 English Notes</div>
+                                    <div x-html="activeTopic.core_en"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 4. Code Example -->
+                        <div x-show="!cheatSheetMode && activeTopic.code">
+                            <div class="text-xs font-extrabold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 mb-2" x-text="'💻 ' + activeTopic.code_title"></div>
+                            <div class="code-block" x-text="activeTopic.code"></div>
+                        </div>
+
+                        <!-- 5. How a 5 YOE SDE-2 Answers This (Full-Width Stacked) -->
+                        <div class="rounded-xl p-5 border border-emerald-400/50 bg-emerald-50/70 dark:bg-emerald-950/25">
+                            <div class="text-xs font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-400 mb-3">
+                                🎯 5 YOE Interview Answer Script (Bolne Ka Tarika)
+                            </div>
+                            <div class="space-y-3">
+                                <div x-show="lang === 'hi' || lang === 'both'" class="text-[15.5px] text-slate-900 dark:text-slate-100 leading-7">
+                                    <span x-show="lang === 'both'" class="inline-block text-[11px] font-bold uppercase bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 rounded mr-1.5">🇮🇳 Hinglish</span>
+                                    <span x-html="activeTopic.sde2_answer_hi"></span>
+                                </div>
+                                <div x-show="lang === 'en' || lang === 'both'" class="text-[15.5px] text-slate-800 dark:text-slate-200 leading-7 pt-2 border-t border-emerald-500/20" :class="lang === 'en' ? 'border-t-0 pt-0' : ''">
+                                    <span x-show="lang === 'both'" class="inline-block text-[11px] font-bold uppercase bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 rounded mr-1.5">🇬🇧 English</span>
+                                    <span x-html="activeTopic.sde2_answer_en"></span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 6. Interactive Interview Q&A Flashcards -->
+                        <div>
+                            <div class="text-xs font-extrabold uppercase tracking-wider text-purple-600 dark:text-purple-400 mb-3">
+                                🔥 Top Interview Questions &amp; Cross-Questions (Click to Reveal)
+                            </div>
+                            <div class="space-y-3">
+                                <template x-for="(item, idx) in activeTopic.qa" :key="idx">
+                                    <div x-data="{ open: false }" class="border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden bg-slate-50 dark:bg-slate-900/60">
+                                        <button @click="open = !open" class="w-full px-5 py-3.5 text-left flex items-start justify-between gap-3 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                                            <div class="space-y-1">
+                                                <div x-show="lang === 'en' || lang === 'both'" class="text-[15px] font-bold text-slate-900 dark:text-white" x-text="`Q${idx+1}: ${item.q_en}`"></div>
+                                                <div x-show="lang === 'hi' || lang === 'both'" class="text-sm font-semibold text-indigo-600 dark:text-indigo-300" x-text="`[Hinglish] ${item.q_hi}`"></div>
+                                            </div>
+                                            <span class="text-xs font-bold text-indigo-400 shrink-0 mt-1" x-text="open ? 'Hide ▲' : 'Show Answer ▼'"></span>
+                                        </button>
+                                        <div x-show="open" class="px-5 py-4 border-t border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/80 space-y-2.5 text-[15px] leading-7 text-slate-800 dark:text-slate-100">
+                                            <div x-show="lang === 'hi' || lang === 'both'">
+                                                <strong class="text-indigo-600 dark:text-indigo-400">🇮🇳 Hinglish:</strong> <span x-text="item.a_hi"></span>
+                                            </div>
+                                            <div x-show="lang === 'en' || lang === 'both'">
+                                                <strong class="text-emerald-600 dark:text-emerald-400">🇬🇧 EN:</strong> <span x-text="item.a_en"></span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+
+                        <!-- 7. Personal Quick Note for Revision -->
+                        <div class="pt-4 border-t border-slate-200 dark:border-slate-700">
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
+                                📝 Your Personal Note / Key Reminder for This Topic
+                            </label>
+                            <div class="flex gap-2">
+                                <textarea x-model="activeTopic.personal_note" rows="2"
+                                          placeholder="Apna quick summary ya company-specific question yahan save karein..."
+                                          class="flex-1 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500"></textarea>
+                                <button @click="updateProgress(activeTopic.slug, activeTopic.user_status, activeTopic.personal_note)"
+                                        class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold self-end transition">
+                                    💾 Save Note
+                                </button>
+                            </div>
+                            <div x-show="saveToast" x-transition class="text-xs text-emerald-500 font-semibold mt-1" x-text="saveToast"></div>
+                        </div>
+
+                        <!-- Prev / Next Chapter Navigation -->
+                        <div class="flex justify-between pt-4 border-t border-slate-200 dark:border-slate-700">
+                            <button @click="goPrev()" :disabled="!hasPrev()" :class="!hasPrev() ? 'opacity-40 cursor-not-allowed' : 'hover:bg-slate-200 dark:hover:bg-slate-700'"
+                                    class="px-4 py-2.5 rounded-lg text-xs font-bold bg-slate-100 dark:bg-slate-700 text-slate-800 dark:text-white transition">
+                                ← Previous Topic
+                            </button>
+                            <button @click="goNext()" :disabled="!hasNext()" :class="!hasNext() ? 'opacity-40 cursor-not-allowed' : 'hover:bg-indigo-700'"
+                                    class="px-4 py-2.5 rounded-lg text-xs font-bold bg-indigo-600 text-white transition">
+                                Next Topic →
+                            </button>
+                        </div>
+
+                    </div>
+                </div>
+            </template>
+        </div>
+    </div>
+
+    <!-- Fullscreen Photo Zoom Modal -->
+    <div x-show="zoomImage" @click="zoomImage = null"
+         class="fixed inset-0 bg-black/90 z-50 flex items-center justify-center p-4 cursor-zoom-out">
+        <img :src="zoomImage" class="max-w-full max-h-full rounded-xl shadow-2xl border border-slate-700">
+    </div>
+
+    <!-- Fullscreen Mermaid Vector Diagram Modal -->
+    <div x-show="zoomDiagramHtml" @click.self="zoomDiagramHtml = ''"
+         class="fixed inset-0 bg-black/92 z-50 flex flex-col items-center justify-center p-4">
+        <div class="w-full max-w-[95vw] max-h-[92vh] bg-slate-950 border border-slate-700 rounded-2xl overflow-hidden flex flex-col shadow-2xl">
+            <div class="px-5 py-3 bg-slate-900 border-b border-slate-800 flex justify-between items-center">
+                <span class="text-sm font-bold text-emerald-400">🔍 Full Screen Architecture Diagram</span>
+                <button @click="zoomDiagramHtml = ''" class="px-3 py-1 rounded bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold">✕ Close</button>
+            </div>
+            <div class="p-6 overflow-auto mermaid-modal-inner flex-1" x-html="zoomDiagramHtml"></div>
+        </div>
+    </div>
+</div>
+
+{% csrf_token %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const INITIAL_TOPICS = {{ topics_json|safe }};
+
+    function roadmapApp() {
+        return {
+            topics: INITIAL_TOPICS,
+            selectedSlug: INITIAL_TOPICS.length ? INITIAL_TOPICS[0].slug : null,
+            activeTrack: 'all',
+            lang: 'both',
+            focusMode: false,
+            cheatSheetMode: false,
+            searchQuery: '',
+            zoomImage: null,
+            zoomDiagramHtml: '',
+            diagramScale: 100,
+            lastRenderedSvg: '',
+            saveToast: '',
+            masteredCount: {{ mastered_count }},
+            reviseCount: {{ revise_count }},
+            totalCount: {{ total_count }},
+            progressPct: {{ progress_pct }},
+
+            init() {
+                document.documentElement.classList.add('dark');
+                if (typeof mermaid !== 'undefined') {
+                    mermaid.initialize({
+                        startOnLoad: false,
+                        theme: 'dark',
+                        securityLevel: 'loose',
+                        flowchart: { useMaxWidth: false, htmlLabels: true, nodeSpacing: 45, rankSpacing: 65, padding: 18 },
+                        sequence: { useMaxWidth: false, actorMargin: 55, messageMargin: 38 },
+                        themeVariables: {
+                            fontSize: '17px',
+                            fontFamily: 'Inter, sans-serif',
+                            primaryColor: '#312e81',
+                            primaryTextColor: '#f8fafc',
+                            primaryBorderColor: '#818cf8',
+                            lineColor: '#38bdf8',
+                            secondaryColor: '#0f172a',
+                            tertiaryColor: '#1e293b'
+                        }
+                    });
+                }
+                this.$nextTick(() => this.renderMermaid());
+            },
+
+            changeDiagramZoom(delta) {
+                this.diagramScale = Math.max(80, Math.min(200, this.diagramScale + delta));
+            },
+
+            openDiagramModal() {
+                if (this.lastRenderedSvg) {
+                    this.zoomDiagramHtml = this.lastRenderedSvg;
+                }
+            },
+
+            get filteredTopics() {
+                const q = this.searchQuery.toLowerCase().trim();
+                return this.topics.filter(t => {
+                    if (this.activeTrack === 'revise') {
+                        if (t.user_status !== 'REVISE') return false;
+                    } else if (this.activeTrack !== 'all') {
+                        if (t.track !== this.activeTrack) return false;
+                    }
+                    if (!q) return true;
+                    return (
+                        t.title.toLowerCase().includes(q) ||
+                        t.subtitle.toLowerCase().includes(q) ||
+                        t.analogy_en.toLowerCase().includes(q) ||
+                        t.analogy_hi.toLowerCase().includes(q)
+                    );
+                });
+            },
+
+            get activeTopic() {
+                return this.topics.find(t => t.slug === this.selectedSlug) || this.filteredTopics[0] || null;
+            },
+
+            selectTrack(track) {
+                this.activeTrack = track;
+                const list = this.filteredTopics;
+                if (list.length && !list.find(t => t.slug === this.selectedSlug)) {
+                    this.selectedSlug = list[0].slug;
+                }
+                this.$nextTick(() => this.renderMermaid());
+            },
+
+            selectTopic(slug) {
+                this.selectedSlug = slug;
+                this.diagramScale = 100;
+                this.$nextTick(() => this.renderMermaid());
+            },
+
+            hasPrev() {
+                const list = this.filteredTopics;
+                const idx = list.findIndex(t => t.slug === this.selectedSlug);
+                return idx > 0;
+            },
+
+            hasNext() {
+                const list = this.filteredTopics;
+                const idx = list.findIndex(t => t.slug === this.selectedSlug);
+                return idx >= 0 && idx < list.length - 1;
+            },
+
+            goPrev() {
+                const list = this.filteredTopics;
+                const idx = list.findIndex(t => t.slug === this.selectedSlug);
+                if (idx > 0) this.selectTopic(list[idx - 1].slug);
+            },
+
+            goNext() {
+                const list = this.filteredTopics;
+                const idx = list.findIndex(t => t.slug === this.selectedSlug);
+                if (idx >= 0 && idx < list.length - 1) this.selectTopic(list[idx + 1].slug);
+            },
+
+            async renderMermaid() {
+                const topic = this.activeTopic;
+                const target = document.getElementById('mermaidTarget');
+                if (!topic || !target || !topic.mermaid || typeof mermaid === 'undefined') return;
+                try {
+                    const id = 'mmd_' + Date.now();
+                    const { svg } = await mermaid.render(id, topic.mermaid);
+                    target.innerHTML = svg;
+                    const svgEl = target.querySelector('svg');
+                    if (svgEl) {
+                        svgEl.style.maxWidth = 'none';
+                        svgEl.style.width = '100%';
+                        svgEl.style.height = 'auto';
+                    }
+                    this.lastRenderedSvg = target.innerHTML;
+                } catch (e) {
+                    target.innerHTML = `<pre class="text-xs text-slate-400">${topic.mermaid}</pre>`;
+                }
+            },
+
+            async updateProgress(slug, status, note) {
+                const payload = { topic_slug: slug, status: status };
+                if (note !== undefined) payload.personal_note = note;
+
+                const csrf = document.querySelector('[name=csrfmiddlewaretoken]')?.value || '';
+                const res = await fetch("{% url 'interviews:api_roadmap_progress' %}", {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': csrf
+                    },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                if (data.topic_slug) {
+                    const t = this.topics.find(x => x.slug === slug);
+                    if (t) {
+                        t.user_status = data.status;
+                        t.personal_note = data.personal_note;
+                    }
+                    this.masteredCount = data.mastered_count;
+                    this.reviseCount = data.revise_count;
+                    this.totalCount = data.total_count;
+                    this.progressPct = data.progress_pct;
+                    this.saveToast = '✅ Progress saved!';
+                    setTimeout(() => { this.saveToast = ''; }, 2000);
+                }
+            }
+        };
+    }
+</script>
+{% endblock %}

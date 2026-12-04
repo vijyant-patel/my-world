@@ -2,9 +2,17 @@
 {% load static %}
 
 {% block title %}Daily Compounding & Target Tracker (₹) | LRV{% endblock %}
+{% block container_class %}targets-full-container{% endblock %}
 
 {% block extra_css %}
 <style>
+    .targets-full-container {
+        width: 100% !important;
+        max-width: 1460px !important;
+        margin: 0 auto !important;
+        padding: 0 1.25rem !important;
+    }
+
     :root {
         --bg-dark: #14171f;
         --panel-dark: #1d212b;
@@ -25,9 +33,10 @@
     }
 
     .targets-wrapper {
-        max-width: 1320px;
+        width: 100%;
+        max-width: 100%;
         margin: 0 auto;
-        padding: 1.5rem 1rem 3rem 1rem;
+        padding: 1.5rem 0 3rem 0;
         font-family: 'DM Sans', 'Inter', -apple-system, sans-serif;
     }
 
@@ -80,12 +89,12 @@
 
     .main-grid {
         display: grid;
-        grid-template-columns: 385px 1fr;
+        grid-template-columns: 365px minmax(0, 1fr);
         gap: 1.5rem;
         align-items: start;
     }
 
-    @media (max-width: 1024px) {
+    @media (max-width: 1080px) {
         .main-grid {
             grid-template-columns: 1fr;
         }
@@ -250,6 +259,7 @@
         display: flex;
         flex-direction: column;
         gap: 1.25rem;
+        min-width: 0;
     }
 
     .plans-bar {
@@ -480,7 +490,7 @@
     <div class="top-bar">
         <div>
             <h1>🎯 Daily Compounding & Target Tracker (₹)</h1>
-            <p>Apna fixed-days compounding target banayein aur daily target poora hone par tick mark lagayein.</p>
+            <p>Create a fixed-days compounding target plan and tick off each day as you achieve it.</p>
         </div>
         <div class="nav-pills">
             <a href="{% url 'money_management:dashboard' %}" class="btn-nav">← Money Dashboard</a>
@@ -659,7 +669,7 @@
                     <div class="kpi-sub" id="kpiTotalProfitSub">Total Profit: ₹0.00</div>
                 </div>
                 <div class="kpi-card">
-                    <div class="kpi-label">Safe Tijori (Withdrawn)</div>
+                    <div class="kpi-label">Withdrawn Profit (Vault)</div>
                     <div class="kpi-val" style="color: #fbbf24;" id="kpiWithdrawn">₹0.00</div>
                     <div class="kpi-sub" id="kpiProjWithdrawnSub">Projected: ₹0.00</div>
                 </div>
@@ -689,7 +699,7 @@
                                 <th>Opening (₹)</th>
                                 <th>Daily Target (₹)</th>
                                 <th>Reinvest (₹)</th>
-                                <th>Tijori (₹)</th>
+                                <th>Withdrawn (₹)</th>
                                 <th>Closing (₹)</th>
                                 <th>Actual ₹ / Actions</th>
                             </tr>
@@ -697,7 +707,7 @@
                         <tbody id="ledgerTbody">
                             <tr>
                                 <td colspan="9" style="text-align:center; padding: 2.5rem; color: var(--text-muted);">
-                                    Left side me apna target calculate karein aur <strong>Save & Start</strong> dabayein.
+                                    Configure your target on the left and click <strong>Save &amp; Start</strong>.
                                 </td>
                             </tr>
                         </tbody>
@@ -806,7 +816,7 @@
             document.getElementById('kpiFinalBal').innerText = fmtINR(s.projected_final_balance);
             document.getElementById('kpiTotalProfitSub').innerText = `Total Profit: ${fmtINR(s.projected_total_profit)}`;
             document.getElementById('kpiWithdrawn').innerText = fmtINR(0);
-            document.getElementById('kpiProjWithdrawnSub').innerText = `Projected Tijori: ${fmtINR(s.projected_withdrawn_profit)}`;
+            document.getElementById('kpiProjWithdrawnSub').innerText = `Projected Withdrawn: ${fmtINR(s.projected_withdrawn_profit)}`;
 
             document.getElementById('ledgerTitle').innerText = `🧮 Preview Schedule (${s.total_steps} Active Days)`;
 
@@ -859,7 +869,7 @@
                 var plans = data.plans || [];
                 var box = document.getElementById('savedPlansChips');
                 if (plans.length === 0) {
-                    box.innerHTML = `<span style="color: var(--text-muted); font-size: 0.88rem;">Koi saved plan nahi hai — left side me calculate karke Save karein!</span>`;
+                    box.innerHTML = `<span style="color: var(--text-muted); font-size: 0.88rem;">No saved plans yet — calculate a plan on the left and click Save!</span>`;
                     if (autoSelectFirst) {
                         previewSchedule();
                     }
@@ -908,7 +918,7 @@
         document.getElementById('kpiFinalBal').innerText = fmtINR(p.projected_final_balance);
         document.getElementById('kpiTotalProfitSub').innerText = `Earned so far: ${fmtINR(s.actual_earned)}`;
         document.getElementById('kpiWithdrawn').innerText = fmtINR(s.actual_withdrawn);
-        document.getElementById('kpiProjWithdrawnSub').innerText = `Projected Tijori: ${fmtINR(p.projected_withdrawn_profit)}`;
+        document.getElementById('kpiProjWithdrawnSub').innerText = `Projected Withdrawn: ${fmtINR(p.projected_withdrawn_profit)}`;
 
         // Find next pending or today's day for quick action banner
         var nextDay = (data.days || []).find(d => d.is_today && d.status === 'PENDING') || (data.days || []).find(d => d.status === 'PENDING');
@@ -924,7 +934,7 @@
             nextPendingDayId = null;
             todayBanner.style.display = 'flex';
             document.getElementById('todayBannerTitle').innerText = `🏆 Plan Completed!`;
-            document.getElementById('todayBannerSub').innerText = `Saare ${s.total_steps} din complete ho chuke hain! Final Balance: ${fmtINR(s.current_balance)}`;
+            document.getElementById('todayBannerSub').innerText = `All ${s.total_steps} days completed! Final Balance: ${fmtINR(s.current_balance)}`;
         }
 
         renderLedgerRows();
@@ -946,7 +956,7 @@
 
         var tbody = document.getElementById('ledgerTbody');
         if (days.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; padding:2rem; color:var(--text-muted);">Is filter me koi row nahi hai.</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; padding:2rem; color:var(--text-muted);">No entries match this filter.</td></tr>`;
             return;
         }
 
@@ -1022,7 +1032,7 @@
     function saveActualAndToggle(dayId, status) {
         var inp = document.getElementById(`actual-${dayId}`);
         var val = inp ? inp.value : null;
-        if (status === 'MISSED' && inp && Number(val) > 0 && confirm('Kya aapne aaj loss kiya (0 ya negative dalna hai)? OK dabayein 0 karne ke liye, ya Cancel karke apna exact amount rakhein.')) {
+        if (status === 'MISSED' && inp && Number(val) > 0 && confirm('Set actual profit to 0 for a missed day? Click OK to set 0, or Cancel to keep your custom amount.')) {
             val = 0;
         }
         fetch(`/money/api/compounding/days/${dayId}/toggle/`, {
@@ -1042,7 +1052,7 @@
 
     function deleteCurrentPlan() {
         if (!activePlanData) return;
-        if (!confirm(`Kya aap "${activePlanData.plan.name}" plan delete karna chahte hain?`)) return;
+        if (!confirm(`Are you sure you want to delete the plan "${activePlanData.plan.name}"?`)) return;
         fetch(`/money/api/compounding/plans/${activePlanData.plan.id}/`, {
             method: 'DELETE',
             headers: { 'X-CSRFToken': getCookie('csrftoken') }

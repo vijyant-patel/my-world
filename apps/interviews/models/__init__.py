@@ -2,6 +2,7 @@ from .core import Category, Tag
 from .experiences import Company, Interview, InterviewRound
 from .questions import Question, CodingProblem, RevisionTracker
 from .notes import Note
+from .roadmap import RoadmapTopicProgress
 
 __all__ = [
     "Category",
@@ -13,4 +14,5 @@ __all__ = [
     "CodingProblem",
     "RevisionTracker",
     "Note",
+    "RoadmapTopicProgress",
 ]

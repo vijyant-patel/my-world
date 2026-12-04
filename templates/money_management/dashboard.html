@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 
 {% block title %}Money Management | LRV{% endblock %}
+{% block container_class %}money-full-container{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -23,8 +24,9 @@
         background-color: var(--fin-bg);
     }
 
+    .money-full-container { width: 100% !important; max-width: 1340px !important; margin: 0 auto !important; padding: 0 1.25rem !important; }
     .fin-layout {
-        max-width: 1200px;
+        max-width: 1300px;
         margin: 0 auto;
         padding: 2rem 1rem;
         font-family: 'Inter', -apple-system, sans-serif;
@@ -278,7 +280,7 @@
             <a href="{% url 'money_management:targets' %}" class="btn-action" style="background: linear-gradient(135deg, #10b981, #059669); color: white; text-decoration: none; display: inline-flex; align-items: center;">🎯 Daily Targets (₹)</a>
             <button class="btn-action" style="background: linear-gradient(135deg, #0ea5e9, #3b82f6); color: white;" onclick="openModal('purchaseModal')">🎯 Can I Afford This?</button>
             <button class="btn-action btn-secondary" onclick="openModal('salaryModal')">+ Add Salary</button>
-            <button class="btn-action btn-secondary" onclick="openModal('debtModal')">+ Add Debt</button>
+            <button class="btn-action btn-secondary" onclick="openModal('debtModal')">📒 + Add Receivable / Payable</button>
             <button class="btn-action btn-primary" onclick="openModal('transactionModal')">+ Add Transaction</button>
         </div>
     </header>
@@ -305,7 +307,7 @@
     <!-- Tabs Navigation -->
     <div class="tabs-nav">
         <button class="tab-btn active" onclick="switchTab('tab-overview', this)">Overview</button>
-        <button class="tab-btn" onclick="switchTab('tab-debts', this)">Debts & Strategies</button>
+        <button class="tab-btn" onclick="switchTab('tab-debts', this)">📒 Receivables, Payables & Debts</button>
         <button class="tab-btn" onclick="switchTab('tab-settings', this)">Settings & Income</button>
     </div>
 
@@ -329,6 +331,22 @@
                     <div style="font-size: 1.5rem; font-weight: 600; color: var(--fin-warning);" id="cf-debt">₹--</div>
                 </div>
             </div>
+
+            <h2 class="section-title">📒 Receivables &amp; Payables Snapshot</h2>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; margin-bottom: 1.5rem;">
+                <div class="stat-card" style="border-left: 4px solid var(--fin-success); padding: 1.15rem;">
+                    <div class="stat-title">🟢 Owed to Me (Receivable)</div>
+                    <div class="stat-value val-positive" style="font-size: 1.55rem;" id="ov-to-receive">₹0</div>
+                </div>
+                <div class="stat-card" style="border-left: 4px solid var(--fin-danger); padding: 1.15rem;">
+                    <div class="stat-title">🔴 I Owe (Payable)</div>
+                    <div class="stat-value val-negative" style="font-size: 1.55rem;" id="ov-to-pay">₹0</div>
+                </div>
+                <div class="stat-card" style="border-left: 4px solid var(--fin-primary); padding: 1.15rem;">
+                    <div class="stat-title">⚖️ Net Balance</div>
+                    <div class="stat-value" style="font-size: 1.55rem;" id="ov-net-hisaab">₹0</div>
+                </div>
+            </div>
         </div>
         
         <!-- Side Panel -->
@@ -341,20 +359,70 @@
     </div>
     </div>
 
-    <!-- TAB 2: Debts & Strategies -->
+    <!-- TAB 2: Receivables, Payables & Debt Strategies -->
     <div id="tab-debts" class="tab-content">
-        <div class="two-col">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.5rem;">
             <div>
-                <h2 class="section-title">Your Active Debts</h2>
-                <div class="data-list" id="debts-list">
-                    <div style="padding: 1.5rem; color: var(--fin-text-muted); text-align: center;">Loading debts...</div>
+                <h2 class="section-title" style="margin: 0;">📒 Receivables &amp; Payables Ledger</h2>
+                <p style="margin: 0.25rem 0 0 0; color: var(--fin-text-muted); font-size: 0.92rem;">Track how much others owe you and how much you owe others.</p>
+            </div>
+            <div style="display: flex; gap: 0.6rem; flex-wrap: wrap;">
+                <button class="btn-action" style="background: #10b981; color: white;" onclick="openHisaabModal('OWED_TO_ME')">+ Add Receivable (Owed to Me)</button>
+                <button class="btn-action" style="background: #ef4444; color: white;" onclick="openHisaabModal('I_OWE')">+ Add Payable (I Owe)</button>
+            </div>
+        </div>
+
+        <!-- 3 Hisaab Summary Cards -->
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-bottom: 1.75rem;">
+            <div class="stat-card" style="border-left: 5px solid var(--fin-success);">
+                <div class="stat-title">🟢 Owed to Me (Total Receivable)</div>
+                <div class="stat-value val-positive" id="hisaab-to-receive">₹0</div>
+            </div>
+            <div class="stat-card" style="border-left: 5px solid var(--fin-danger);">
+                <div class="stat-title">🔴 I Owe (Total Payable)</div>
+                <div class="stat-value val-negative" id="hisaab-to-pay">₹0</div>
+            </div>
+            <div class="stat-card" style="border-left: 5px solid var(--fin-primary);">
+                <div class="stat-title">⚖️ Net Balance (Receivable - Payable)</div>
+                <div class="stat-value" id="hisaab-net">₹0</div>
+            </div>
+        </div>
+
+        <!-- Side-by-side Receivables & Payables Lists -->
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 1.5rem; margin-bottom: 2rem;">
+            <div>
+                <h3 style="margin: 0 0 0.75rem 0; color: #059669; font-size: 1.15rem;">🟢 People Who Owe Me (Receivables)</h3>
+                <div class="data-list" id="receivable-list" style="max-height: 460px;">
+                    <div style="padding: 1.5rem; color: var(--fin-text-muted); text-align: center;">Loading...</div>
                 </div>
             </div>
             <div>
-                <h2 class="section-title">Debt Strategy Preview</h2>
+                <h3 style="margin: 0 0 0.75rem 0; color: #dc2626; font-size: 1.15rem;">🔴 People I Owe (Payables)</h3>
+                <div class="data-list" id="debts-list" style="max-height: 460px;">
+                    <div style="padding: 1.5rem; color: var(--fin-text-muted); text-align: center;">Loading...</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="two-col">
+            <div>
+                <h2 class="section-title">✅ Settled / Closed Entries</h2>
+                <div class="data-list" id="closed-hisaab-list" style="max-height: 300px;">
+                    <div style="padding: 1.25rem; color: var(--fin-text-muted); text-align: center;">No settled entries yet.</div>
+                </div>
+            </div>
+            <div>
+                <h2 class="section-title">Debt Payoff Strategy Preview</h2>
                 <div class="card" id="strategy-panel">
                     <p style="color: var(--fin-text-muted);">Loading strategies...</p>
                 </div>
+            </div>
+        </div>
+
+        <div style="margin-top: 1.5rem;">
+            <h2 class="section-title">📜 All Transaction History (Receipts &amp; Payments)</h2>
+            <div class="data-list" id="recent-payments-list" style="max-height: 380px;">
+                <div style="padding: 1.5rem; color: var(--fin-text-muted); text-align: center;">No payment transactions recorded yet.</div>
             </div>
         </div>
     </div>
@@ -444,35 +512,91 @@
     </div>
 </div>
 
-<!-- Debt Modal -->
+<!-- Hisaab / Debt Modal -->
 <div class="modal-overlay" id="debtModal">
-    <div class="modal-content">
+    <div class="modal-content" style="max-width: 460px;">
         <div class="modal-header">
-            <h3>Add/Edit Debt</h3>
+            <h3 id="debt-modal-title">📒 Add Receivable / Payable Entry</h3>
             <button class="btn-close" onclick="closeModal('debtModal')">&times;</button>
         </div>
         <input type="hidden" id="edit-debt-id" value="">
         <div class="form-group">
-            <label>Name / Purpose</label>
-            <input type="text" id="debt-name" class="form-control" placeholder="e.g. Personal Loan">
+            <label>Entry Type</label>
+            <select id="debt-type" class="form-control">
+                <option value="OWED_TO_ME">🟢 Owed to Me (Receivable)</option>
+                <option value="I_OWE">🔴 I Owe (Payable)</option>
+            </select>
         </div>
+        <div class="form-group">
+            <label>Person / Party Name</label>
+            <input type="text" id="debt-person" class="form-control" placeholder="e.g. Rahul, Amit, Friend, Shopkeeper">
+        </div>
+        <div class="form-group">
+            <label>Purpose / Reason</label>
+            <input type="text" id="debt-name" class="form-control" placeholder="e.g. Personal Loan, Room Rent Split, Phone EMI">
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+            <div class="form-group">
+                <label>Amount (₹)</label>
+                <input type="number" id="debt-amount" class="form-control" placeholder="e.g. 5000">
+            </div>
+            <div class="form-group">
+                <label>Interest (% / month)</label>
+                <input type="number" id="debt-rate" class="form-control" placeholder="0" value="0">
+            </div>
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+            <div class="form-group">
+                <label>Date</label>
+                <input type="date" id="debt-date" class="form-control">
+            </div>
+            <div class="form-group">
+                <label>Return / Due Date</label>
+                <input type="date" id="debt-due" class="form-control">
+            </div>
+        </div>
+        <div class="form-group">
+            <label>Notes (Optional)</label>
+            <input type="text" id="debt-notes" class="form-control" placeholder="Any extra detail...">
+        </div>
+        <button class="btn-action btn-primary" style="width: 100%; margin-top: 0.5rem;" onclick="submitDebt()">Save Entry</button>
+    </div>
+</div>
+
+<!-- Partial / Full Settle Modal -->
+<div class="modal-overlay" id="settleModal">
+    <div class="modal-content" style="max-width: 400px;">
+        <div class="modal-header">
+            <h3 id="settle-modal-title">💰 Record Payment / Settlement</h3>
+            <button class="btn-close" onclick="closeModal('settleModal')">&times;</button>
+        </div>
+        <input type="hidden" id="settle-debt-id" value="">
+        <p id="settle-info" style="font-size: 0.9rem; color: var(--fin-text-muted); margin-top: 0;"></p>
         <div class="form-group">
             <label>Amount (₹)</label>
-            <input type="number" id="debt-amount" class="form-control" placeholder="e.g. 50000">
+            <input type="number" id="settle-amount" class="form-control" step="any" placeholder="Enter partial or full amount">
         </div>
         <div class="form-group">
-            <label>Interest Rate (per month %)</label>
-            <input type="number" id="debt-rate" class="form-control" placeholder="e.g. 2" value="0">
+            <label>Transaction Date</label>
+            <input type="date" id="settle-date" class="form-control">
         </div>
         <div class="form-group">
-            <label>Borrowing Date</label>
-            <input type="date" id="debt-date" class="form-control">
+            <label>Note (Optional)</label>
+            <input type="text" id="settle-note" class="form-control" placeholder="e.g. Received via UPI / Paid in Cash">
         </div>
-        <div class="form-group">
-            <label>Return Date (Due Date)</label>
-            <input type="date" id="debt-due" class="form-control">
+        <button class="btn-action btn-primary" style="width: 100%; margin-top: 0.5rem;" onclick="submitSettle()">Confirm Update</button>
+    </div>
+</div>
+
+<!-- Per-Entry Transaction History Modal -->
+<div class="modal-overlay" id="historyModal">
+    <div class="modal-content" style="max-width: 540px; max-height: 85vh; display: flex; flex-direction: column;">
+        <div class="modal-header">
+            <h3 id="history-modal-title">📜 Transaction History</h3>
+            <button class="btn-close" onclick="closeModal('historyModal')">&times;</button>
         </div>
-        <button class="btn-action btn-primary" style="width: 100%; margin-top: 1rem;" onclick="submitDebt()">Save Debt</button>
+        <div id="history-summary-bar" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.85rem; margin-bottom: 1rem; font-size: 0.9rem;"></div>
+        <div id="history-timeline-list" style="overflow-y: auto; flex: 1; border: 1px solid #e2e8f0; border-radius: 8px;"></div>
     </div>
 </div>
 
@@ -516,8 +640,27 @@
             document.getElementById('cf-expenses').textContent = formatCurrency(data.cash_flow.expenses);
             document.getElementById('cf-debt').textContent = formatCurrency(data.cash_flow.debt_payments);
 
-            // Render Debts
-            renderDebts(data.debts);
+            // Render Hisaab Summary (Overview + Tab 2)
+            const hSum = data.hisaab_summary || { to_receive: 0, to_pay: 0, net_hisaab: 0 };
+            ['ov-to-receive', 'hisaab-to-receive'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = formatCurrency(hSum.to_receive);
+            });
+            ['ov-to-pay', 'hisaab-to-pay'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = formatCurrency(hSum.to_pay);
+            });
+            ['ov-net-hisaab', 'hisaab-net'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) {
+                    el.textContent = (hSum.net_hisaab >= 0 ? '+' : '') + formatCurrency(hSum.net_hisaab);
+                    el.className = 'stat-value ' + (hSum.net_hisaab >= 0 ? 'val-positive' : 'val-negative');
+                }
+            });
+
+            // Render Receivables (OWED_TO_ME) & Payables (I_OWE) + Closed + Payment History
+            renderDebts(data.debts, data.closed_debts || []);
+            renderRecentPayments(data.recent_payments || []);
             
             // Render Income Sources
             renderIncomeSources(data.income_sources);
@@ -525,31 +668,97 @@
             console.error("Failed to fetch summary", e);
         }
     }
-    
-    function renderDebts(debts) {
-        const container = document.getElementById('debts-list');
-        if(!debts || debts.length === 0) {
-            container.innerHTML = '<div style="padding: 1.5rem; color: #64748b; text-align: center;">You are debt-free! 🎉</div>';
-            return;
-        }
-        let html = '';
-        debts.forEach(d => {
-            html += `
-                <div class="data-item">
-                    <div>
-                        <div class="data-item-title">${d.name}</div>
-                        <div class="data-item-meta">Interest: ${d.interest_rate}% | Borrowed on: ${d.borrowing_date} | Due: ${d.due_date || 'N/A'}</div>
-                    </div>
-                    <div style="display: flex; align-items: center; gap: 1rem;">
-                        <div style="font-size: 1.25rem; font-weight: 700; color: var(--fin-danger);">
-                            ${formatCurrency(d.outstanding_principal)}
-                        </div>
-                        <button class="btn-action btn-secondary" style="padding: 0.25rem 0.75rem; font-size: 0.8rem;" onclick="editDebt(${d.id}, '${d.name}', ${d.outstanding_principal}, ${d.interest_rate}, '${d.borrowing_date}', '${d.due_date || ''}')">Edit</button>
-                    </div>
-                </div>
-            `;
+
+    function escAttr(s) {
+        return String(s || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+    }
+
+    let allDebtsById = {};
+
+    function renderDebts(debts, closedDebts) {
+        allDebtsById = {};
+        (debts || []).concat(closedDebts || []).forEach(d => {
+            allDebtsById[d.id] = d;
         });
-        container.innerHTML = html;
+
+        const recContainer = document.getElementById('receivable-list');
+        const payContainer = document.getElementById('debts-list');
+        const closedContainer = document.getElementById('closed-hisaab-list');
+
+        const receivables = (debts || []).filter(d => d.debt_type === 'OWED_TO_ME');
+        const payables = (debts || []).filter(d => d.debt_type !== 'OWED_TO_ME');
+
+        if (receivables.length === 0) {
+            recContainer.innerHTML = '<div style="padding: 1.5rem; color: #64748b; text-align: center;">No pending receivables.</div>';
+        } else {
+            recContainer.innerHTML = receivables.map(d => {
+                const person = d.contact_name ? `<strong style="color:#059669;">👤 ${d.contact_name}</strong> &middot; ` : '';
+                return `
+                    <div class="data-item" style="flex-wrap: wrap; gap: 0.75rem;">
+                        <div>
+                            <div class="data-item-title">${person}${d.name}</div>
+                            <div class="data-item-meta">Total: ${formatCurrency(d.original_principal)} | Date: ${d.borrowing_date}${d.due_date ? ' | Due: ' + d.due_date : ''}${d.notes ? ' | ' + d.notes : ''}</div>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                            <div style="font-size: 1.15rem; font-weight: 700; color: var(--fin-success); margin-right: 0.25rem;">
+                                ${formatCurrency(d.outstanding_principal)}
+                            </div>
+                            <button class="btn-action" style="padding: 0.3rem 0.65rem; font-size: 0.78rem; background: #10b981; color: white;" onclick="openSettleModal(${d.id}, '${escAttr(d.contact_name || d.name)}', ${d.outstanding_principal}, 'OWED_TO_ME')">+ Received</button>
+                            <button class="btn-action btn-secondary" style="padding: 0.3rem 0.6rem; font-size: 0.78rem;" onclick="openHistoryModal(${d.id})">📜 History (${(d.payments || []).length})</button>
+                            <button class="btn-action btn-secondary" style="padding: 0.3rem 0.6rem; font-size: 0.78rem;" onclick="editDebt(${d.id}, '${d.debt_type}', '${escAttr(d.contact_name)}', '${escAttr(d.name)}', ${d.outstanding_principal}, ${d.interest_rate}, '${d.borrowing_date}', '${d.due_date || ''}', '${escAttr(d.notes)}')">Edit</button>
+                            <button class="btn-action btn-secondary" style="padding: 0.3rem 0.55rem; font-size: 0.78rem; color: #ef4444;" onclick="deleteDebt(${d.id})">✕</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        if (payables.length === 0) {
+            payContainer.innerHTML = '<div style="padding: 1.5rem; color: #64748b; text-align: center;">No pending payables! 🎉</div>';
+        } else {
+            payContainer.innerHTML = payables.map(d => {
+                const person = d.contact_name ? `<strong style="color:#dc2626;">👤 ${d.contact_name}</strong> &middot; ` : '';
+                return `
+                    <div class="data-item" style="flex-wrap: wrap; gap: 0.75rem;">
+                        <div>
+                            <div class="data-item-title">${person}${d.name}</div>
+                            <div class="data-item-meta">Total: ${formatCurrency(d.original_principal)} | Int: ${d.interest_rate}% | Date: ${d.borrowing_date}${d.due_date ? ' | Due: ' + d.due_date : ''}${d.notes ? ' | ' + d.notes : ''}</div>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                            <div style="font-size: 1.15rem; font-weight: 700; color: var(--fin-danger); margin-right: 0.25rem;">
+                                ${formatCurrency(d.outstanding_principal)}
+                            </div>
+                            <button class="btn-action" style="padding: 0.3rem 0.65rem; font-size: 0.78rem; background: #ef4444; color: white;" onclick="openSettleModal(${d.id}, '${escAttr(d.contact_name || d.name)}', ${d.outstanding_principal}, 'I_OWE')">- Paid</button>
+                            <button class="btn-action btn-secondary" style="padding: 0.3rem 0.6rem; font-size: 0.78rem;" onclick="openHistoryModal(${d.id})">📜 History (${(d.payments || []).length})</button>
+                            <button class="btn-action btn-secondary" style="padding: 0.3rem 0.6rem; font-size: 0.78rem;" onclick="editDebt(${d.id}, '${d.debt_type}', '${escAttr(d.contact_name)}', '${escAttr(d.name)}', ${d.outstanding_principal}, ${d.interest_rate}, '${d.borrowing_date}', '${d.due_date || ''}', '${escAttr(d.notes)}')">Edit</button>
+                            <button class="btn-action btn-secondary" style="padding: 0.3rem 0.55rem; font-size: 0.78rem; color: #ef4444;" onclick="deleteDebt(${d.id})">✕</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        if (!closedDebts || closedDebts.length === 0) {
+            closedContainer.innerHTML = '<div style="padding: 1.25rem; color: var(--fin-text-muted); text-align: center;">No settled entries yet.</div>';
+        } else {
+            closedContainer.innerHTML = closedDebts.map(d => {
+                const badge = d.debt_type === 'OWED_TO_ME'
+                    ? '<span style="color:#059669; font-weight:700;">🟢 Received</span>'
+                    : '<span style="color:#dc2626; font-weight:700;">🔴 Paid</span>';
+                return `
+                    <div class="data-item">
+                        <div>
+                            <div class="data-item-title">${badge} &middot; ${d.contact_name ? d.contact_name + ' - ' : ''}${d.name}</div>
+                            <div class="data-item-meta">Original: ${formatCurrency(d.original_principal)} &middot; Settled ✅</div>
+                        </div>
+                        <div style="display: flex; gap: 0.45rem;">
+                            <button class="btn-action btn-secondary" style="padding: 0.25rem 0.55rem; font-size: 0.78rem;" onclick="openHistoryModal(${d.id})">📜 History (${(d.payments || []).length})</button>
+                            <button class="btn-action btn-secondary" style="padding: 0.25rem 0.55rem; font-size: 0.78rem; color: #ef4444;" onclick="deleteDebt(${d.id})">Delete</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
     }
 
     function renderIncomeSources(sources) {
@@ -679,12 +888,16 @@
         document.getElementById(id).classList.add('open');
         if(id === 'transactionModal') document.getElementById('tx-date').value = new Date().toISOString().slice(0,16);
         if(id === 'debtModal') {
+            document.getElementById('debt-modal-title').textContent = '📒 Add Receivable / Payable Entry';
             document.getElementById('edit-debt-id').value = '';
+            document.getElementById('debt-type').value = 'OWED_TO_ME';
+            document.getElementById('debt-person').value = '';
             document.getElementById('debt-name').value = '';
             document.getElementById('debt-amount').value = '';
             document.getElementById('debt-rate').value = '0';
             document.getElementById('debt-date').value = new Date().toISOString().split('T')[0];
             document.getElementById('debt-due').value = '';
+            document.getElementById('debt-notes').value = '';
         }
         if(id === 'salaryModal') {
             document.getElementById('edit-inc-id').value = '';
@@ -703,14 +916,158 @@
         document.getElementById(id).classList.remove('open');
     }
 
-    function editDebt(id, name, amount, rate, date, due) {
+    function openHisaabModal(defaultType) {
         openModal('debtModal');
+        document.getElementById('debt-type').value = defaultType || 'OWED_TO_ME';
+    }
+
+    function editDebt(id, dtype, person, name, amount, rate, date, due, notes) {
+        openModal('debtModal');
+        document.getElementById('debt-modal-title').textContent = '✏️ Edit Entry';
         document.getElementById('edit-debt-id').value = id;
+        document.getElementById('debt-type').value = dtype || 'I_OWE';
+        document.getElementById('debt-person').value = person || '';
         document.getElementById('debt-name').value = name;
         document.getElementById('debt-amount').value = amount;
         document.getElementById('debt-rate').value = rate;
         document.getElementById('debt-date').value = date;
         document.getElementById('debt-due').value = due;
+        document.getElementById('debt-notes').value = notes || '';
+    }
+
+    function renderRecentPayments(payments) {
+        const container = document.getElementById('recent-payments-list');
+        if (!container) return;
+        if (!payments || payments.length === 0) {
+            container.innerHTML = '<div style="padding: 1.5rem; color: var(--fin-text-muted); text-align: center;">No payment transactions recorded yet.</div>';
+            return;
+        }
+        container.innerHTML = payments.map(p => {
+            const isRec = p.debt_type === 'OWED_TO_ME';
+            const badge = isRec
+                ? '<span style="color:#059669; font-weight:700;">🟢 Received</span>'
+                : '<span style="color:#dc2626; font-weight:700;">🔴 Paid</span>';
+            const person = p.person_name ? `<strong>${p.person_name}</strong> &middot; ` : '';
+            return `
+                <div class="data-item" style="flex-wrap: wrap; gap: 0.75rem;">
+                    <div>
+                        <div class="data-item-title">${badge} &middot; ${person}${p.debt_name}</div>
+                        <div class="data-item-meta">Date: ${p.payment_date}${p.notes ? ' | Note: ' + p.notes : ''} | Remaining Balance: ${formatCurrency(p.remaining)}</div>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 0.75rem;">
+                        <div style="font-size: 1.1rem; font-weight: 700; color: ${isRec ? 'var(--fin-success)' : 'var(--fin-danger)'};">
+                            ${isRec ? '+' : '-'}${formatCurrency(p.amount)}
+                        </div>
+                        <button class="btn-action btn-secondary" style="padding: 0.25rem 0.55rem; font-size: 0.78rem;" onclick="openHistoryModal(${p.debt_id})">View Entry</button>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    function openHistoryModal(debtId) {
+        const d = allDebtsById[debtId];
+        if (!d) return;
+        openModal('historyModal');
+
+        const isRec = d.debt_type === 'OWED_TO_ME';
+        const titleLabel = d.contact_name ? `${d.contact_name} — ${d.name}` : d.name;
+        document.getElementById('history-modal-title').textContent = `📜 ${titleLabel}`;
+
+        const orig = Number(d.original_principal || 0);
+        const rem = Number(d.outstanding_principal || 0);
+        const settledAmt = Math.max(0, orig - rem);
+
+        document.getElementById('history-summary-bar').innerHTML = `
+            <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:0.5rem;">
+                <span>Type: <strong>${isRec ? '🟢 Owed to Me' : '🔴 I Owe'}</strong></span>
+                <span>Original: <strong>${formatCurrency(orig)}</strong></span>
+                <span>${isRec ? 'Received' : 'Paid'}: <strong style="color:#059669;">${formatCurrency(settledAmt)}</strong></span>
+                <span>Remaining: <strong style="color:${rem > 0 ? (isRec ? '#059669' : '#dc2626') : '#64748b'};">${formatCurrency(rem)}</strong></span>
+            </div>
+        `;
+
+        let running = orig;
+        let rowsHtml = `
+            <div class="data-item" style="background: #f8fafc;">
+                <div>
+                    <div class="data-item-title">📌 Initial Entry Created</div>
+                    <div class="data-item-meta">Date: ${d.borrowing_date}${d.notes ? ' | ' + d.notes : ''}</div>
+                </div>
+                <div style="text-align:right;">
+                    <div style="font-weight:700; color:#0f172a;">${formatCurrency(orig)}</div>
+                    <div style="font-size:0.78rem; color:#64748b;">Balance: ${formatCurrency(running)}</div>
+                </div>
+            </div>
+        `;
+
+        const payments = d.payments || [];
+        if (payments.length === 0) {
+            rowsHtml += `<div style="padding: 1.25rem; text-align:center; color:#64748b; font-size:0.9rem;">No partial or full payments recorded yet.</div>`;
+        } else {
+            payments.forEach((p, idx) => {
+                const amt = Number(p.amount || 0);
+                running = Math.max(0, running - amt);
+                rowsHtml += `
+                    <div class="data-item">
+                        <div>
+                            <div class="data-item-title" style="color:${isRec ? '#059669' : '#dc2626'};">
+                                #${idx + 1} ${isRec ? '🟢 Received' : '🔴 Paid'} ${formatCurrency(amt)}
+                            </div>
+                            <div class="data-item-meta">Date: ${p.payment_date}${p.notes ? ' | ' + p.notes : ''}</div>
+                        </div>
+                        <div style="text-align:right;">
+                            <div style="font-weight:700; color:${isRec ? '#059669' : '#dc2626'};">${isRec ? '+' : '-'}${formatCurrency(amt)}</div>
+                            <div style="font-size:0.78rem; color:#64748b;">Remaining: ${formatCurrency(running)}</div>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        document.getElementById('history-timeline-list').innerHTML = rowsHtml;
+    }
+
+    function openSettleModal(id, label, remaining, dtype) {
+        openModal('settleModal');
+        document.getElementById('settle-debt-id').value = id;
+        document.getElementById('settle-modal-title').textContent = dtype === 'OWED_TO_ME' ? '🟢 Record Amount Received' : '🔴 Record Amount Paid';
+        document.getElementById('settle-info').innerHTML = `<strong>${label}</strong> — Remaining balance: <strong>${formatCurrency(remaining)}</strong>`;
+        document.getElementById('settle-amount').value = remaining;
+        document.getElementById('settle-date').value = new Date().toISOString().split('T')[0];
+        document.getElementById('settle-note').value = '';
+    }
+
+    async function submitSettle() {
+        const id = document.getElementById('settle-debt-id').value;
+        const amount = document.getElementById('settle-amount').value;
+        const payment_date = document.getElementById('settle-date').value;
+        const note = document.getElementById('settle-note').value;
+        const res = await fetch(`/money/api/debts/${id}/settle/`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+            body: JSON.stringify({ amount: amount, payment_date: payment_date, note: note })
+        });
+        if (res.ok) {
+            closeModal('settleModal');
+            fetchSummary();
+            fetchStrategies();
+        } else {
+            const d = await res.json();
+            alert('Error: ' + (d.error || JSON.stringify(d)));
+        }
+    }
+
+    async function deleteDebt(id) {
+        if (!confirm('Are you sure you want to delete this entry?')) return;
+        const res = await fetch(`/money/api/debts/${id}/`, {
+            method: 'DELETE',
+            headers: { 'X-CSRFToken': csrfToken }
+        });
+        if (res.ok) {
+            fetchSummary();
+            fetchStrategies();
+        }
     }
 
     function editIncome(id, name, amount, expected_date) {
@@ -775,15 +1132,18 @@
     }
 
     async function submitDebt() {
+        const amt = document.getElementById('debt-amount').value;
         const payload = {
-            name: document.getElementById('debt-name').value,
-            debt_type: 'I_OWE',
-            original_principal: document.getElementById('debt-amount').value,
-            outstanding_principal: document.getElementById('debt-amount').value,
-            interest_type: 'SIMPLE_MONTHLY',
-            interest_rate: document.getElementById('debt-rate').value,
+            person_name: document.getElementById('debt-person').value,
+            name: document.getElementById('debt-name').value || document.getElementById('debt-person').value || 'Ledger Entry',
+            debt_type: document.getElementById('debt-type').value,
+            original_principal: amt,
+            outstanding_principal: amt,
+            interest_type: Number(document.getElementById('debt-rate').value) > 0 ? 'SIMPLE_MONTHLY' : 'NONE',
+            interest_rate: document.getElementById('debt-rate').value || 0,
             borrowing_date: document.getElementById('debt-date').value,
-            due_date: document.getElementById('debt-due').value || null
+            due_date: document.getElementById('debt-due').value || null,
+            notes: document.getElementById('debt-notes').value || ''
         };
         const editId = document.getElementById('edit-debt-id').value;
         const url = editId ? `/money/api/debts/${editId}/` : '/money/api/debts/';
