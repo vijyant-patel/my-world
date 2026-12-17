@@ -157,6 +157,7 @@ def dashboard(request):
     return render(request, 'satta_king/dashboard.html', context)
 
 
+from collections import Counter
 from django.http import JsonResponse
 
 @login_required
@@ -189,7 +190,7 @@ def api_magic_numbers(request):
     valid_indices = [idx for idx in all_indices if len(data_by_index[idx]) > 0]
     target_count = int(request.GET.get('count', 47))
     target_count = max(1, min(99, target_count))
-    mode = request.GET.get('mode', 'hit') # 'hit', 'avoid', 'solver', or 'audit'
+    mode = request.GET.get('mode', 'hit') # 'hit', 'avoid', 'solver', 'audit', 'fusion', or 'tens_ones'
     target_steps = int(request.GET.get('steps', 4))
     target_steps = max(2, min(10, target_steps))
 
@@ -543,6 +544,344 @@ def api_magic_numbers(request):
                 'seq_accuracy': accuracy_pct,
                 'total_wins': tot_wins,
                 'total_fails': step_distribution['fail']
+            }
+        })
+
+    if mode == 'tens_ones':
+        to_count = max(1, min(99, target_count))
+        min_history = 30
+
+        def build_tens_ones_set(g_seq, m_seq, k):
+            tg = Counter(x // 10 for x in g_seq[-90:])
+            og = Counter(x % 10 for x in g_seq[-90:])
+            tm = Counter(x // 10 for x in m_seq[-30:])
+            om = Counter(x % 10 for x in m_seq[-30:])
+            scores = []
+            for n in range(100):
+                t, o = n // 10, n % 10
+                st = (tg[t] + 1) * (tm[t] + 1)
+                so = (og[o] + 1) * (om[o] + 1)
+                scores.append((st * so, n))
+            scores.sort(reverse=True)
+            return {n for _, n in scores[:k]}
+
+        def last_k_distinct_digits(seq_digits, k):
+            out = []
+            for d in reversed(seq_digits):
+                if d not in out:
+                    out.append(d)
+                if len(out) == k:
+                    break
+            for d in range(10):
+                if len(out) == k:
+                    break
+                if d not in out:
+                    out.append(d)
+            return out
+
+        g_hist = []
+        ones_seq = []
+        c_hist = {c: [] for c in categories}
+        day_audits = {}
+        daily_changes = []
+        ones_history = []
+        first_win_dist = {i: 0 for i in range(1, 7)}
+        first_win_dist['zero_day'] = 0
+        ones_first_win_dist = {i: 0 for i in range(1, 7)}
+        ones_first_win_dist['zero_day'] = 0
+        seq_step_dist = {i: 0 for i in range(1, target_steps + 1)}
+        seq_step_dist['fail'] = 0
+
+        prev_dswr_set = None
+        cont_miss = 0
+        max_cont_miss = 0
+        ones_cont_miss = 0
+        ones_max_cont_miss = 0
+        ones_total_hits = 0
+        total_draws = 0
+        total_hits = 0
+        completed_days = 0
+        latest_idx = valid_indices[-1] if valid_indices else None
+        latest_incomplete = (latest_idx is not None and len(data_with_cats[latest_idx]) < len(categories))
+
+        for pos, current_idx in enumerate(valid_indices):
+            day_games = data_with_cats.get(current_idx, [])
+            is_incomplete_today = (latest_incomplete and current_idx == latest_idx)
+
+            if pos < min_history:
+                for cat, val in day_games:
+                    g_hist.append(val)
+                    ones_seq.append(val % 10)
+                    c_hist[cat].append(val)
+                continue
+
+            day_matches = []
+            cat_results = {}
+            ones_cat_results = {}
+            first_win_step = None
+            ones_first_win_step = None
+            ones_running_streak = 0
+            ones_day_hits = 0
+            running_streak = 0
+            day_fails = 0
+            first_market_set = None
+
+            for step_idx, (cat, val) in enumerate(day_games, start=1):
+                m_set = build_tens_ones_set(g_hist, c_hist[cat], to_count)
+                if first_market_set is None:
+                    first_market_set = m_set
+
+                # Avoid Last 5 Unique Ones digits (computed strictly before this draw)
+                recent_5_ones = set(last_k_distinct_digits(ones_seq, 5))
+                given_ones = sorted([d for d in range(10) if d not in recent_5_ones])
+                actual_one = val % 10
+                is_one_hit = (actual_one in given_ones)
+
+                if is_one_hit:
+                    if not is_incomplete_today:
+                        ones_total_hits += 1
+                    ones_day_hits += 1
+                    one_step_won = ones_running_streak + 1
+                    if ones_first_win_step is None:
+                        ones_first_win_step = step_idx
+                    ones_cat_results[cat] = {
+                        'val': f'{val:02d}',
+                        'one': actual_one,
+                        'given': given_ones,
+                        'hit': True,
+                        'step': one_step_won,
+                    }
+                    ones_running_streak = 0
+                    ones_cont_miss = 0
+                else:
+                    ones_running_streak += 1
+                    ones_cont_miss += 1
+                    if not is_incomplete_today and ones_cont_miss > ones_max_cont_miss:
+                        ones_max_cont_miss = ones_cont_miss
+                    ones_cat_results[cat] = {
+                        'val': f'{val:02d}',
+                        'one': actual_one,
+                        'given': given_ones,
+                        'hit': False,
+                        'step': ones_running_streak,
+                    }
+
+                is_hit = (val in m_set)
+                if not is_incomplete_today:
+                    total_draws += 1
+
+                if is_hit:
+                    if not is_incomplete_today:
+                        total_hits += 1
+                    step_won = running_streak + 1
+                    if first_win_step is None:
+                        first_win_step = step_idx
+                    if not is_incomplete_today:
+                        if step_won <= target_steps:
+                            seq_step_dist[step_won] += 1
+                        else:
+                            seq_step_dist['fail'] += 1
+                            day_fails += 1
+                    cat_results[cat] = {'val': f'{val:02d}', 'hit': True, 'step': step_won}
+                    day_matches.append(f'{val:02d}')
+                    running_streak = 0
+                    cont_miss = 0
+                else:
+                    running_streak += 1
+                    cont_miss += 1
+                    if not is_incomplete_today:
+                        if running_streak >= target_steps:
+                            day_fails += 1
+                        if cont_miss > max_cont_miss:
+                            max_cont_miss = cont_miss
+                    cat_results[cat] = {'val': f'{val:02d}', 'hit': False, 'step': running_streak}
+
+                # Strictly update history AFTER predicting & scoring
+                g_hist.append(val)
+                ones_seq.append(actual_one)
+                c_hist[cat].append(val)
+
+            if not is_incomplete_today:
+                completed_days += 1
+                if first_win_step is not None:
+                    first_win_dist[first_win_step] += 1
+                else:
+                    first_win_dist['zero_day'] += 1
+                if ones_first_win_step is not None:
+                    ones_first_win_dist[ones_first_win_step] += 1
+                else:
+                    ones_first_win_dist['zero_day'] += 1
+                if running_streak >= target_steps:
+                    seq_step_dist['fail'] += 1
+
+            if first_market_set is not None and prev_dswr_set is not None:
+                added_nums = sorted(list(first_market_set - prev_dswr_set))
+                removed_nums = sorted(list(prev_dswr_set - first_market_set))
+                stable_count = len(first_market_set & prev_dswr_set)
+            elif first_market_set is not None:
+                added_nums = []
+                removed_nums = []
+                stable_count = len(first_market_set)
+            else:
+                added_nums, removed_nums, stable_count = [], [], 0
+
+            has_day_fail = False if is_incomplete_today else (len(day_matches) == 0 or (first_win_step is not None and first_win_step > target_steps))
+            ones_has_fail = False if is_incomplete_today else (ones_day_hits == 0)
+            change_info = {
+                'day': str(current_idx),
+                'changed_count': len(added_nums),
+                'stable_count': stable_count,
+                'total_count': len(first_market_set) if first_market_set else to_count,
+                'added': [f'{x:02d}' for x in added_nums],
+                'removed': [f'{x:02d}' for x in removed_nums],
+                'has_fail': has_day_fail,
+                'is_incomplete': is_incomplete_today,
+            }
+            daily_changes.append(change_info)
+
+            ones_history.append({
+                'day': str(current_idx),
+                'first_win_step': ones_first_win_step,
+                'hits': ones_day_hits,
+                'total': len(day_games),
+                'has_fail': ones_has_fail,
+                'is_incomplete': is_incomplete_today,
+                'markets': ones_cat_results,
+            })
+
+            day_audits[str(current_idx)] = {
+                'model_size': to_count,
+                'preds': [f'{x:02d}' for x in sorted(list(first_market_set))] if first_market_set else [],
+                'hits': len(day_matches),
+                'matched': day_matches,
+                'total': len(day_games),
+                'has_fail': has_day_fail,
+                'is_incomplete': is_incomplete_today,
+                'first_win_step': first_win_step,
+                'fail_count': day_fails,
+                'cat_results': cat_results,
+                'ones_hits': ones_day_hits,
+                'ones_first_win_step': ones_first_win_step,
+                'ones_has_fail': ones_has_fail,
+                'ones_cat_results': ones_cat_results,
+                'changes': change_info,
+            }
+            if first_market_set is not None:
+                prev_dswr_set = first_market_set
+
+        # Upcoming predictions for all 6 markets using 100% available history up to now
+        latest_cat_map = raw_by_idx.get(latest_idx, {}) if latest_incomplete else {}
+        upcoming_by_market = {}
+        next_market_cat = None
+        for cat in categories:
+            m_set = build_tens_ones_set(g_hist, c_hist[cat], to_count)
+            done_val = latest_cat_map.get(cat) if latest_incomplete else None
+            if done_val is not None:
+                # Recompute using the set that existed BEFORE done_val (already in day_audits!)
+                aud = day_audits.get(str(latest_idx), {}).get('cat_results', {}).get(cat)
+                upcoming_by_market[cat] = {
+                    'status': 'DONE',
+                    'actual': f'{done_val:02d}',
+                    'hit': aud['hit'] if aud else False,
+                    'numbers': [f'{n:02d}' for n in sorted(m_set)],
+                }
+            else:
+                is_next = (next_market_cat is None)
+                if is_next:
+                    next_market_cat = cat
+                upcoming_by_market[cat] = {
+                    'status': 'NEXT' if is_next else 'PENDING',
+                    'numbers': [f'{n:02d}' for n in sorted(m_set)],
+                }
+
+        if next_market_cat is None:
+            next_market_cat = categories[0]
+        primary_future_set = build_tens_ones_set(g_hist, c_hist[next_market_cat], to_count)
+
+        if prev_dswr_set is not None:
+            up_added = sorted(list(primary_future_set - prev_dswr_set))
+            up_removed = sorted(list(prev_dswr_set - primary_future_set))
+            up_stable = len(primary_future_set & prev_dswr_set)
+        else:
+            up_added, up_removed, up_stable = [], [], len(primary_future_set)
+
+        upcoming_changes = {
+            'changed_count': len(up_added),
+            'stable_count': up_stable,
+            'total_count': len(primary_future_set),
+            'added': [f'{x:02d}' for x in up_added],
+            'removed': [f'{x:02d}' for x in up_removed],
+        }
+
+        zero_hit_days = first_win_dist['zero_day']
+        pass_days_within_steps = sum(
+            1 for d in day_audits.values()
+            if not d.get('is_incomplete') and not d['has_fail']
+        )
+        fail_days_within_steps = completed_days - pass_days_within_steps
+        within_4_days = sum(first_win_dist[s] for s in range(1, 5))
+        draw_hit_rate = round((total_hits / total_draws * 100) if total_draws else 0, 1)
+
+        tens_seq_all = [x // 10 for x in g_hist]
+        ones_seq_all = [x % 10 for x in g_hist]
+        tens_last5 = sorted(last_k_distinct_digits(tens_seq_all, 5))
+        ones_recent5 = set(last_k_distinct_digits(ones_seq_all, 5))
+        ones_avoid_last5 = sorted([d for d in range(10) if d not in ones_recent5])
+
+        ones_zero_days = ones_first_win_dist['zero_day']
+        ones_within_5 = sum(ones_first_win_dist[s] for s in range(1, 6))
+        ones_draw_hit_rate = round((ones_total_hits / total_draws * 100) if total_draws else 0, 1)
+
+        return JsonResponse({
+            'mode': 'tens_ones',
+            'target_steps': target_steps,
+            'target_count': to_count,
+            'next_market': next_market_cat,
+            'next_index': latest_idx if latest_incomplete else (latest_idx + 1 if latest_idx is not None else 0),
+            'accuracy': round((pass_days_within_steps / completed_days * 100) if completed_days else 0, 1),
+            'draw_hit_rate': draw_hit_rate,
+            'max_cont_miss': max_cont_miss,
+            'numbers': sorted(list(primary_future_set)),
+            'never_appeared': sorted([n for n in primary_future_set if n not in sequence]),
+            'upcoming_by_market': upcoming_by_market,
+            'digit_signals': {
+                'tens_last5_unique': tens_last5,
+                'ones_avoid_last5': ones_avoid_last5,
+            },
+            'day_audits': day_audits,
+            'daily_changes': daily_changes[::-1],
+            'ones_history': ones_history[::-1],
+            'ones_summary': {
+                'total_days': completed_days,
+                'zero_hit_days': ones_zero_days,
+                'pass_days': completed_days - ones_zero_days,
+                'pass_rate': round(((completed_days - ones_zero_days) / completed_days * 100) if completed_days else 0, 1),
+                'within_5_days': ones_within_5,
+                'within_5_rate': round((ones_within_5 / completed_days * 100) if completed_days else 0, 1),
+                'first_win_dist': ones_first_win_dist,
+                'max_cont_miss': ones_max_cont_miss,
+                'draw_hit_rate': ones_draw_hit_rate,
+                'total_hits': ones_total_hits,
+                'total_draws': total_draws,
+            },
+            'upcoming_changes': upcoming_changes,
+            'first_win_dist': first_win_dist,
+            'step_distribution': seq_step_dist,
+            'history_length': len(g_hist),
+            'audit_summary': {
+                'total_days': completed_days,
+                'zero_hit_days': zero_hit_days,
+                'zero_hit_pass_days': completed_days - zero_hit_days,
+                'zero_hit_pass_rate': round(((completed_days - zero_hit_days) / completed_days * 100) if completed_days else 0, 1),
+                'within_4_days': within_4_days,
+                'within_4_rate': round((within_4_days / completed_days * 100) if completed_days else 0, 1),
+                'pass_days': pass_days_within_steps,
+                'fail_days': fail_days_within_steps,
+                'pass_rate': round((pass_days_within_steps / completed_days * 100) if completed_days else 0, 1),
+                'fail_rate': round((fail_days_within_steps / completed_days * 100) if completed_days else 0, 1),
+                'total_draws': total_draws,
+                'total_hits': total_hits,
+                'draw_hit_rate': draw_hit_rate,
             }
         })
 
